@@ -1,22 +1,24 @@
-var src=null,file=null,ents=[],orig=[],hist=[],cache={},pj=null,pdoc=null,tok=0,MAXT=150;
+var file=null,ents=[],orig=[],hist=[],cache={},cacheQ=[],MAXC=600,pdoc=null,tok=0,job=null,WIN=120,start=0;
+/* a big document is shown 120 pages at a time (a page of cards, with Next/Previous), so the screen stays light even with thousands of pages */
+function put(k,c){if(!cache[k])cacheQ.push(k);cache[k]=c;while(cacheQ.length>MAXC)delete cache[cacheQ.shift()]}
 function snap(){hist.push(JSON.stringify(ents));if(hist.length>40)hist.shift();$("undo").disabled=false}
 function chg(fn,focus){snap();fn();$("ok").hidden=true;draw(focus)}
 function say(el,t){$("err").hidden=el!=="err";$("ok").hidden=el!=="ok";if(el){$(el).textContent=t}}
 $("f").addEventListener("change",async function(){
  var f=this.files[0];if(!f)return;say(null);
  try{
-  src=await DTApdf.Doc.load(await f.arrayBuffer());file=f;
-  var n=src.getPageCount();ents=[];for(var i=0;i<n;i++)ents.push({s:i,r:0});orig=JSON.stringify(ents);hist=[];$("undo").disabled=true;cache={};
+  var info=await DTApdfJob.run("open",{file:f,fid:DTApdfJob.fidOf(f)});file=f; /* read in the background worker, only the parts needed */
+  var n=info.pages;ents=[];for(var i=0;i<n;i++)ents.push({s:i,r:0});orig=JSON.stringify(ents);hist=[];$("undo").disabled=true;cache={};cacheQ=[];start=0;
   $("ctl").hidden=false;$("dt").textContent=f.name;
-  $("ti").value=src.getTitle()||"";$("au").value=src.getAuthor()||"";
+  $("ti").value=info.title||"";$("au").value=info.author||"";
   draw();loadThumbs(f);
- }catch(e){src=null;$("ctl").hidden=true;say("err",L("Could not open this PDF. It may be damaged or password protected.","यह PDF नहीं खुली। फाइल खराब या पासवर्ड वाली हो सकती है।"))}
+ }catch(e){file=null;$("ctl").hidden=true;say("err",DTApdfJob.explain(e,"Could not open this PDF. It may be damaged or password protected.","यह PDF नहीं खुली। फाइल खराब या पासवर्ड वाली हो सकती है।"))}
 });
 async function loadThumbs(f){
  var t=++tok;pdoc=null;
  try{
-  if(!pj){pj=DTApdfView}
-  var d=await pj.getDocument({isEvalSupported:false,data:new Uint8Array(await f.arrayBuffer())}).promise;if(t!==tok)return;pdoc=d;
+  var old=pdoc;if(old){pdoc=null;old.destroy()}
+  var d=await DTApdfJob.view(f);if(t!==tok){d.destroy();return}pdoc=d;
   pumpTok=t;thumbW=d.numPages>200?150:240;pump();
  }catch(e){}
 }
@@ -32,8 +34,8 @@ async function pump(){
   var i=+card.dataset.s+1;
   try{var pg=await pdoc.getPage(i),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:thumbW/Math.max(v0.width,v0.height)});
    var c=document.createElement("canvas");c.width=Math.max(1,Math.round(vp.width));c.height=Math.max(1,Math.round(vp.height));
-   await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;cache[i-1]=c;if(pg.cleanup)pg.cleanup()}
-  catch(e){cache[i-1]=document.createElement("canvas")}
+   await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;put(i-1,c);if(pg.cleanup)pg.cleanup()}
+  catch(e){put(i-1,document.createElement("canvas"))}
   if(t!==tok)break;
   [].forEach.call(document.querySelectorAll('.pc[data-s="'+(i-1)+'"]'),fill);
   await new Promise(function(r){setTimeout(r,0)});
@@ -51,11 +53,24 @@ function fill(card){
  var d=fit(c.width,c.height,112,138);x.style.width=d[0]+"px";x.style.height=d[1]+"px";w.appendChild(x);
  var sc=r%180?Math.min(112/d[1],138/d[0],1):1;w.style.transform=r?"rotate("+r+"deg) scale("+sc+")":"";
 }
+function win(){var n=ents.length;if(n<=150)return[0,n];start=Math.max(0,Math.min(start,Math.floor((n-1)/WIN)*WIN));return[start,Math.min(n,start+WIN)]}
+function pager(w,n){
+ var p=$("pgr");if(!p){p=document.createElement("div");p.id="pgr";p.className="seg";$("pg").parentNode.insertBefore(p,$("pg"))}
+ p.hidden=n<=150;if(n<=150)return;p.innerHTML="";var last=Math.floor((n-1)/WIN)*WIN;
+ function btn(txt,lab,to,dis){var b=document.createElement("button");b.type="button";b.className="btn";b.textContent=txt;b.setAttribute("aria-label",lab);b.disabled=dis;b.onclick=function(){start=to;draw()};p.appendChild(b)}
+ btn("⏮",L("First pages","पहले पेज"),0,w[0]===0);btn("◀",L("Previous pages","पिछले पेज"),Math.max(0,w[0]-WIN),w[0]===0);
+ var sp=document.createElement("span");sp.className="hint";sp.setAttribute("aria-live","polite");sp.textContent=L("Showing ","दिख रहे हैं ")+(w[0]+1)+"–"+w[1]+L(" of "," / ")+n;p.appendChild(sp);
+ btn("▶",L("Next pages","अगले पेज"),Math.min(last,w[0]+WIN),w[1]>=n);btn("⏭",L("Last pages","आखिरी पेज"),last,w[1]>=n);
+ var g=document.createElement("input");g.type="number";g.min=1;g.max=n;g.style.width="110px";g.placeholder=L("Go to page","पेज पर जाएं");g.setAttribute("aria-label",L("Go to page number, then press Enter","पेज नंबर लिखकर Enter दबाएं"));
+ g.onkeydown=function(e){if(e.key==="Enter"){var v=Math.floor(+g.value);if(v>=1&&v<=n){start=Math.floor((v-1)/WIN)*WIN;draw()}}};p.appendChild(g);
+}
 function draw(focus){
  var g=$("pg");g.innerHTML="";var n=ents.length;
+ if(focus&&n>150&&(focus[0]<start||focus[0]>=start+WIN))start=Math.floor(focus[0]/WIN)*WIN;
+ var w=win();pager(w,n);
  $("info").textContent=L("Pages: ","पेज: ")+n+" • "+sizeOf(file.size);
  $("go").disabled=$("gi").disabled=!n;
- ents.forEach(function(e,i){
+ ents.slice(w[0],w[1]).forEach(function(e,j){var i=w[0]+j;
   var c=document.createElement("div");c.className="pc";c.dataset.s=e.s;c.dataset.r=e.r;c.draggable=true;
   c.innerHTML='<span class="nb">'+(i+1)+'</span><div class="tb"><div class="tw2"></div></div><div class="bt"></div>';
   var bt=c.querySelector(".bt");
@@ -73,7 +88,7 @@ function draw(focus){
   c.addEventListener("drop",function(ev){ev.preventDefault();var from=+ev.dataTransfer.getData("text/plain");if(isNaN(from)||from===i)return;chg(function(){var m=ents.splice(from,1)[0];ents.splice(i,0,m)})});
   g.appendChild(c);fill(c);
  });
- if(focus){var cc=g.children[focus[0]];if(cc){var bb=cc.querySelector('[data-k="'+focus[1]+'"]');if(bb&&!bb.disabled)bb.focus();else{var any=cc.querySelector("button:not(:disabled)");if(any)any.focus()}}}
+ if(focus){var cc=g.children[focus[0]-w[0]];if(cc){var bb=cc.querySelector('[data-k="'+focus[1]+'"]');if(bb&&!bb.disabled)bb.focus();else{var any=cc.querySelector("button:not(:disabled)");if(any)any.focus()}}}
  pumpSoon();
 }
 $("undo").onclick=function(){if(!hist.length)return;ents=JSON.parse(hist.pop());$("undo").disabled=!hist.length;draw()};
@@ -84,65 +99,39 @@ $("blank").onclick=function(){chg(function(){ents.push({s:-1,r:0})})};
 $("rst").onclick=function(){chg(function(){ents=JSON.parse(orig)})};
 $("pn").onchange=function(){$("pnw").hidden=!this.checked};
 $("wm").oninput=function(){$("wmw").hidden=!this.value.trim()};
-function mapper(R,w,h){return R===90?function(x,y){return[w-y,x]}:R===180?function(x,y){return[w-x,h-y]}:R===270?function(x,y){return[y,h-x]}:function(x,y){return[x,y]}}
 async function wmPng(text,size){
  var c=document.createElement("canvas"),x=c.getContext("2d"),fs=120;x.font="700 "+fs+"px sans-serif";var m=Math.ceil(x.measureText(text).width)+40;
  c.width=m;c.height=fs*1.5;x=c.getContext("2d");x.font="700 "+fs+"px sans-serif";x.fillStyle="#555";x.textBaseline="middle";x.textAlign="center";x.fillText(text,m/2,fs*.75);
  var b=await new Promise(function(r){c.toBlob(r,"image/png")});return{bytes:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height};
 }
-async function build(){
- var out=await DTApdf.Doc.create(),n=ents.length,first=src.getPage(0).getSize();
- for(var i=0;i<n;i++){
-  var e=ents[i],pg;
-  if(e.s<0){var ref=null;for(var k=i-1;k>=0&&!ref;k--)if(ents[k].s>=0)ref=ents[k];for(var k2=i+1;k2<n&&!ref;k2++)if(ents[k2].s>=0)ref=ents[k2];
-   var sz=ref?src.getPage(ref.s).getSize():first;pg=out.addPage([sz.width,sz.height]);
-  }else{pg=(await out.copyPages(src,[e.s]))[0];out.addPage(pg)}
-  var base=e.s>=0?pg.getRotation().angle:0;pg.setRotation(((base+e.r)%360+360)%360);
- }
- var pages=out.getPages();
- if($("pn").checked){
-  var font=await out.embedFont("Helvetica"),st=Math.floor(+$("pns").value)||1,pos=$("pnpos").value,fm=$("pnfmt").value;
-  pages.forEach(function(pg,i){
-   var sz=pg.getSize(),w=sz.width,h=sz.height,R=pg.getRotation().angle%360,VW=R%180?h:w,VH=R%180?w:h,num=st+i,last=st+n-1;
-   var t=fm==="n"?""+num:fm==="p"?"Page "+num:"Page "+num+" of "+last,fs=Math.max(9,Math.min(VW,VH)*.022),tw=font.widthOfTextAtSize(t,fs),mg=Math.min(VW,VH)*.04;
-   var vx=pos[1]==="c"?(VW-tw)/2:pos[1]==="r"?VW-mg-tw:mg,vy=pos[0]==="b"?mg:VH-mg-fs;
-   var q=mapper(R,w,h)(vx,vy);pg.drawText(t,{x:q[0],y:q[1],size:fs,font:font,color:DTApdf.rgb(.25,.25,.25),rotate:DTApdf.degrees(R)});
-  });
- }
- var wt=$("wm").value.trim();
- if(wt){
-  var im=await wmPng(wt),img=await out.embedPng(im.bytes),op=$("wmo").value/100,sc=+$("wms").value;
-  pages.forEach(function(pg){
-   var sz=pg.getSize(),w=sz.width,h=sz.height,R=pg.getRotation().angle%360,VW=R%180?h:w,VH=R%180?w:h;
-   var iw=Math.min(VW,VH)*1.2*sc*(im.w/im.h>4?.75:1),ih=iw*im.h/im.w;if(iw>VW*.95){var k=VW*.95/iw;iw*=k;ih*=k}
-   var a=Math.PI/4,cx=VW/2,cy=VH/2,ox=cx+(-iw/2)*Math.cos(a)-(-ih/2)*Math.sin(a),oy=cy+(-iw/2)*Math.sin(a)+(-ih/2)*Math.cos(a);
-   var q=mapper(R,w,h)(ox,oy);pg.drawImage(img,{x:q[0],y:q[1],width:iw,height:ih,rotate:DTApdf.degrees(R+45),opacity:op});
-  });
- }
- var ti=$("ti").value.trim(),au=$("au").value.trim();if(ti)out.setTitle(ti);if(au)out.setAuthor(au);out.setProducer("DTAhub");
- return out.save();
-}
+function busy(btn,txt){var old=btn.textContent;btn.disabled=true;if(txt)btn.textContent=txt;return function(){btn.disabled=false;btn.textContent=old}}
+function failed(e){if(e&&e.name==="Cancelled")say("ok",L("Cancelled.","रद्द किया गया।"));else say("err",DTApdfJob.explain(e,"Something went wrong. Try again.","कुछ गड़बड़ हुई। दोबारा कोशिश करें।"))}
 $("go").onclick=async function(){
- say(null);if(!ents.length)return;var b=$("go"),old=b.textContent;b.disabled=true;b.textContent=L("Working...","काम हो रहा है...");
- try{var bytes=await build();saveBlob(new Blob([bytes],{type:"application/pdf"}),baseName(file)+"-organized.pdf");say("ok",L("Done ✓ ","हो गया ✓ ")+ents.length+L(" pages"," पेज"))}
- catch(e){say("err",L("Something went wrong. Try again.","कुछ गड़बड़ हुई। दोबारा कोशिश करें।"))}
- b.disabled=false;b.textContent=old;
+ say(null);if(!ents.length)return;var done=busy($("go"),L("Working...","काम हो रहा है...")),ui=DTApdfJob.progress($("err"),function(){if(job)job.cancel()});
+ try{
+  var pn=$("pn").checked?{start:Math.floor(+$("pns").value)||1,pos:$("pnpos").value,fmt:$("pnfmt").value}:null,wt=$("wm").value.trim(),wm=null;
+  if(wt){var im=await wmPng(wt);wm={png:im.bytes,w:im.w,h:im.h,opacity:$("wmo").value/100,scale:+$("wms").value}}
+  job=DTApdfJob.run("organize",{file:file,fid:DTApdfJob.fidOf(file),ents:ents,pn:pn,wm:wm,title:$("ti").value.trim(),author:$("au").value.trim()},{onProgress:function(f){ui.update(f)}});
+  var res=await job;saveBlob(res.blob,baseName(file)+"-organized.pdf");say("ok",L("Done ✓ ","हो गया ✓ ")+res.pages+L(" pages"," पेज"))
+ }catch(e){failed(e)}
+ job=null;ui.end();done();
 };
 $("gi").onclick=async function(){
  say(null);var n=ents.length;if(!n)return;
  if(n>80){say("err",L("Too many pages for image export (max 80). Delete some pages first.","इमेज एक्सपोर्ट के लिए पेज बहुत ज़्यादा हैं (अधिकतम 80)। पहले कुछ पेज हटाएं।"));return}
- var b=$("gi"),old=b.textContent;b.disabled=true;
+ var done=busy($("gi")),ui=DTApdfJob.progress($("err"),function(){if(job)job.cancel()});
  try{
-  if(!pdoc){if(!pj){pj=DTApdfView}pdoc=await pj.getDocument({isEvalSupported:false,data:new Uint8Array(await file.arrayBuffer())}).promise}
-  var fl=[],p0=await pdoc.getPage(1),v0=p0.getViewport({scale:1}),pad=String(n).length;
+  if(!pdoc)pdoc=await DTApdfJob.view(file);
+  var fl=[],p0=await pdoc.getPage(1),pad=String(n).length,fid=DTApdfJob.fidOf(file);
   for(var i=0;i<n;i++){
-   b.textContent=(i+1)+"/"+n;var e=ents[i],c=document.createElement("canvas"),x;
-   if(e.s<0){var vv=p0.getViewport({scale:1.5,rotation:(p0.rotate+e.r)%360});c.width=Math.round(vv.width);c.height=Math.round(vv.height);x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height)}
-   else{var pg=await pdoc.getPage(e.s+1),vp=pg.getViewport({scale:Math.min(2,3000/Math.max(pg.getViewport({scale:1}).width,pg.getViewport({scale:1}).height)),rotation:(pg.rotate+e.r)%360});c.width=Math.round(vp.width);c.height=Math.round(vp.height);x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise}
-   var blob=await new Promise(function(r){c.toBlob(r,"image/jpeg",.9)});
-   fl.push({name:baseName(file)+"-page-"+String(i+1).padStart(pad,"0")+".jpg",data:new Uint8Array(await blob.arrayBuffer())});
+   $("gi").textContent=(i+1)+"/"+n;var e=ents[i],r;ui.update(i/n*0.9);
+   if(e.s<0)job=DTApdfJob.run("renderBlob",{file:file,fid:fid,page:1,blank:true,scale:1.5,rotation:(p0.rotate+e.r)%360,mime:"image/jpeg",quality:.9,maxpx:4200,maxpix:24e6});
+   else{var pg=await pdoc.getPage(e.s+1),v1=pg.getViewport({scale:1});
+    job=DTApdfJob.run("renderBlob",{file:file,fid:fid,page:e.s+1,scale:Math.min(2,3000/Math.max(v1.width,v1.height)),rotation:(pg.rotate+e.r)%360,mime:"image/jpeg",quality:.9,maxpx:4200,maxpix:24e6})}
+   r=await job;fl.push({name:baseName(file)+"-page-"+String(i+1).padStart(pad,"0")+".jpg",blob:r.blob});
   }
-  saveBlob(DTAzip.build(fl),baseName(file)+"-pages.zip");say("ok",L("Done ✓ ","हो गया ✓ ")+n+L(" images"," इमेज"));
- }catch(e){say("err",L("Something went wrong. Try again.","कुछ गड़बड़ हुई। दोबारा कोशिश करें।"))}
- b.disabled=false;b.textContent=old;
+  job=DTApdfJob.run("zip",{files:fl});var z=await job;
+  saveBlob(z.blob,baseName(file)+"-pages.zip");say("ok",L("Done ✓ ","हो गया ✓ ")+n+L(" images"," इमेज"));
+ }catch(e){failed(e)}
+ job=null;ui.end();done();
 };

@@ -65,3 +65,6 @@
 .data-list li{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .data-list li:last-child{border-bottom:0}
 .data-list b{color:var(--gold);font-weight:700}
+
+/* long-running job: progress line with Cancel (DTApdfJob.progress) */
+.jobbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}.jobbar progress{flex:1 1 160px;min-width:120px;height:10px;accent-color:var(--gold)}.jobbar span{font-size:.9rem;color:var(--muted)}.jobbar .btn{min-height:38px}

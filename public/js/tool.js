@@ -254,7 +254,7 @@
     var acc = (i.accept || "").toLowerCase(), img = acc.indexOf("image") > -1, pdf = acc.indexOf("pdf") > -1; if (!img && !pdf) return;
     for (var k = 0; k < i.files.length; k++) {
       var f = i.files[k], okType = img ? (f.type.indexOf("image/") === 0 || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name)) : (f.type === "application/pdf" || /\.pdf$/i.test(f.name));
-      var max = pdf ? 50 * MB : 30 * MB, bad = null;
+      var cap = +i.getAttribute("data-max-mb"), max = (cap > 0 ? cap : pdf ? 50 : 30) * MB, bad = null; /* tools that read files in pieces (worker) raise the limit with data-max-mb */
       if (!okType) bad = L("Unsupported file: ", "यह फाइल सपोर्टेड नहीं है: ") + f.name;
       else if (f.size > max) bad = L("File is too large (max ", "फाइल बहुत बड़ी है (अधिकतम ") + (max / MB) + " MB): " + f.name;
       else if (f.size === 0) bad = L("File is empty: ", "फाइल खाली है: ") + f.name;

@@ -25,35 +25,40 @@ $("list").addEventListener("dragstart",function(e){var li=e.target.closest("li")
 $("list").addEventListener("dragover",function(e){if(dragI>-1)e.preventDefault()});
 $("list").addEventListener("drop",function(e){var li=e.target.closest("li");if(!li||dragI<0)return;e.preventDefault();var j=+li.dataset.i,m=files.splice(dragI,1)[0];files.splice(j,0,m);dragI=-1;render()});
 $("list").addEventListener("dragend",function(){dragI=-1});
+/* page count of a file, read in the background worker: only the parts needed are read, so even a very big PDF opens at once */
+async function countPages(o){try{var r=await DTApdfJob.run("open",{file:o.file,fid:DTApdfJob.fidOf(o.file)});o.n=r.pages;o.err=false}catch(e){o.err=true;o.why=e}}
 $("f").addEventListener("change",async function(){
  var added=[];for(var i=0;i<this.files.length;i++){var o={file:this.files[i],n:null,range:"",err:false};files.push(o);added.push(o)}
  this.value="";render();$("err").hidden=true;$("ok").hidden=true;
- for(var o of added){try{o.n=(await DTApdf.Doc.load(await o.file.arrayBuffer())).getPageCount()}catch(e){o.err=true}render()}
+ for(var o of added){o.p=countPages(o);await o.p;render()}
 });
 $("sn").onchange=function(){var v=$("sn").value;if(!v)return;
  files.sort(function(a,b){return v==="s"?a.file.size-b.file.size:(v==="z"?-1:1)*a.file.name.localeCompare(b.file.name,undefined,{numeric:true})});$("sn").value="";render()};
 $("clr").onclick=function(){files=[];render();$("err").hidden=true;$("ok").hidden=true};
+var job=null;
 $("go").onclick=async function(){
  var err=$("err"),ok=$("ok");err.hidden=true;ok.hidden=true;
  if(files.length<2){err.hidden=false;err.textContent=L("Add at least 2 PDF files.","कम से कम 2 PDF फाइलें जोड़ें।");return}
- var bad=files.find(function(f){return f.err});
- if(bad){err.hidden=false;err.textContent=bad.file.name+": "+L("cannot be opened (damaged or password protected). Remove it and try again.","नहीं खुल सकी (खराब या पासवर्ड वाली)। इसे हटाकर दोबारा कोशिश करें।");return}
  var btn=$("go"),old=btn.textContent;btn.disabled=true;btn.textContent=L("Working...","काम हो रहा है...");
- try{
-  var out=await DTApdf.Doc.create();
-  for(var i=0;i<files.length;i++){
-   var f=files[i],src=await DTApdf.Doc.load(await f.file.arrayBuffer());
-   var idx=parse(f.range,src.getPageCount());
-   if(idx===false){err.hidden=false;err.textContent=f.file.name+": "+L("invalid page range. Use numbers between 1 and ","पेज रेंज गलत है। 1 से इतने के बीच: ")+src.getPageCount();btn.disabled=false;btn.textContent=old;return}
-   var pages=await out.copyPages(src,idx||src.getPageIndices());
-   pages.forEach(function(p){out.addPage(p)});
-  }
-  var bytes=await out.save(),nm=($("on").value.trim().replace(/[\\/:*?"<>|]+/g,"")||"dtahub-merged").replace(/\.pdf$/i,"");
-  saveBlob(new Blob([bytes],{type:"application/pdf"}),nm+".pdf");
-  ok.hidden=false;ok.textContent=L("Done ✓ ","हो गया ✓ ")+out.getPageCount()+L(" pages"," पेज");
- }catch(e){
-  err.hidden=false;err.textContent=L("Could not merge. A file may be damaged or password protected.","जोड़ नहीं सके। कोई फाइल खराब या पासवर्ड वाली हो सकती है।");
+ await Promise.all(files.map(function(f){return f.p}));render();
+ var bad=files.find(function(f){return f.err});
+ if(bad){err.hidden=false;err.textContent=bad.file.name+": "+L("cannot be opened (damaged or password protected). Remove it and try again.","नहीं खुल सकी (खराब या पासवर्ड वाली)। इसे हटाकर दोबारा कोशिश करें।");btn.disabled=false;btn.textContent=old;return}
+ var inputs=[];
+ for(var i=0;i<files.length;i++){
+  var f=files[i],idx=parse(f.range,f.n);
+  if(idx===false){err.hidden=false;err.textContent=f.file.name+": "+L("invalid page range. Use numbers between 1 and ","पेज रेंज गलत है। 1 से इतने के बीच: ")+f.n;btn.disabled=false;btn.textContent=old;return}
+  inputs.push({file:f.file,fid:DTApdfJob.fidOf(f.file),indices:idx,count:idx?idx.length:f.n,name:f.file.name});
  }
- btn.disabled=false;btn.textContent=old;
+ var ui=DTApdfJob.progress($("err"),function(){if(job)job.cancel()});
+ try{
+  job=DTApdfJob.run("merge",{inputs:inputs},{onProgress:function(fr){ui.update(fr)}});
+  var res=await job,nm=($("on").value.trim().replace(/[\\/:*?"<>|]+/g,"")||"dtahub-merged").replace(/\.pdf$/i,"");
+  saveBlob(res.blob,nm+".pdf");
+  ok.hidden=false;ok.textContent=L("Done ✓ ","हो गया ✓ ")+res.pages+L(" pages"," पेज");
+ }catch(e){
+  if(!e||e.name!=="Cancelled"){err.hidden=false;err.textContent=DTApdfJob.explain(e,"Could not merge. A file may be damaged or password protected.","जोड़ नहीं सके। कोई फाइल खराब या पासवर्ड वाली हो सकती है।")}
+  else{ok.hidden=false;ok.textContent=L("Cancelled.","रद्द किया गया।")}
+ }
+ job=null;ui.end();btn.disabled=false;btn.textContent=old;
 };
 document.addEventListener("langchange",render);

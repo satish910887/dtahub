@@ -155,21 +155,29 @@
     (f == null ? [] : Array.isArray(f) ? f.map(doc.get, doc) : [f]).forEach(function (x) { if (x instanceof Name) out.push(x.n); }); return out;
   }
   var UNSUPPORTED_IMG = { JPXDecode: 1, JBIG2Decode: 1 };
-  function splitFilters(doc, st) {
-    /* decode everything before a final image codec; returns {data, codec, parms} */
+  function splitFilters(doc, st, opt) {
+    /* decode everything before a final image codec; returns {data, codec, parms}. opt.async leaves a plain stream undecoded (data: null) so the caller can use the faster async inflate;
+       opt.ref gives a JPEG as a zero-copy reference to the stored bytes (a Blob slice inside a worker) */
     var names = filterNames(doc, st), pr = doc.get(st.dict.get("DecodeParms") || st.dict.get("DP")), parms = Array.isArray(pr) ? pr.map(doc.get, doc) : [pr];
     var idx = -1; for (var i = 0; i < names.length; i++) if (/^(DCTDecode|DCT|JPXDecode|JBIG2Decode|CCITTFaxDecode|CCF)$/.test(names[i])) { idx = i; break; }
-    if (idx < 0) return { data: doc.decodeStream(st), codec: null };
-    var pre = new Stream(new Dict(), st.raw); if (idx > 0) { pre.dict.set("Filter", names.slice(0, idx).map(function (n) { return new Name(n); })); pre.dict.set("DecodeParms", parms.slice(0, idx)); }
-    return { data: idx > 0 ? doc.decodeStream(pre) : st.raw, codec: names[idx], parms: parms[idx] instanceof Dict ? parms[idx] : null };
+    if (idx < 0) return { data: opt && opt.async ? null : doc.decodeStream(st), codec: null };
+    var pm = parms[idx] instanceof Dict ? parms[idx] : null;
+    if (idx === 0) return { data: (opt && opt.ref && /^(DCTDecode|DCT)$/.test(names[0]) && st.rawRef()) || st.raw, codec: names[0], parms: pm };
+    var pre = new Stream(new Dict(), st.raw); pre.dict.set("Filter", names.slice(0, idx).map(function (n) { return new Name(n); })); pre.dict.set("DecodeParms", parms.slice(0, idx));
+    return { data: doc.decodeStream(pre), codec: names[idx], parms: pm };
   }
   function canvasOf(w, h) { if (typeof OffscreenCanvas !== "undefined" && !(root.document && root.document.createElement)) return new OffscreenCanvas(w, h); var c = root.document.createElement("canvas"); c.width = w; c.height = h; return c; }
   /* returns {w,h,rgba:Uint8ClampedArray} */
   async function decodeRaster(doc, st, res, opt) {
     opt = opt || {}; var d = st.dict, w = num(gd(doc, d, "Width") || gd(doc, d, "W"), 0), h = num(gd(doc, d, "Height") || gd(doc, d, "H"), 0), isMask = gd(doc, d, "ImageMask") === true || gd(doc, d, "IM") === true;
-    if (!(w > 0 && h > 0) || w * h > 120e6) throw ViewError("ImageError", "bad image size");
+    if (!(w > 0 && h > 0)) throw ViewError("ImageError", "bad image size");
+    /* opt.want = size in device pixels the picture is needed at: far bigger pictures are decoded at a reduced size (a scan, 24 MP, shown as a thumbnail never exists in full) */
+    var want = opt.want, f = want && want.w > 0 && want.h > 0 ? Math.max(want.w / w, want.h / h) : 1, ow = w, oh = h, huge = w * h > 120e6;
+    if (huge && !(f < 0.75)) throw ViewError("ImageError", "bad image size");
     var bpc = isMask ? 1 : num(gd(doc, d, "BitsPerComponent") || gd(doc, d, "BPC"), 8), decode = numArr(doc, d.get("Decode") || d.get("D"));
-    var sp = splitFilters(doc, st), rgba = new Uint8ClampedArray(w * h * 4), i, n = w * h;
+    var sp = splitFilters(doc, st, { ref: true, async: true }), rgba = null, i, n = w * h;
+    if (sp.data === null) sp.data = await doc.decodeStreamAsync(st);
+    if (huge && !(sp.codec === "DCTDecode" || sp.codec === "DCT" || f < 0.4)) throw ViewError("ImageError", "bad image size");
     if (sp.codec && UNSUPPORTED_IMG[sp.codec]) { var e = ViewError("Unsupported", sp.codec); e.w = w; e.h = h; throw e; }
     if (sp.codec === "CCITTFaxDecode" || sp.codec === "CCF") {
       var bits = ccittDecode(sp.data, sp.parms ? { K: num(gd(doc, sp.parms, "K"), 0), cols: num(gd(doc, sp.parms, "Columns"), 1728), rows: num(gd(doc, sp.parms, "Rows"), h), black1: gd(doc, sp.parms, "BlackIs1") === true, align: gd(doc, sp.parms, "EncodedByteAlign") === true } : { K: 0, cols: 1728, rows: h, black1: false, align: false }, h);
@@ -177,17 +185,25 @@
     }
     var cs = isMask ? CS_GRAY : (d.has("ColorSpace") || d.has("CS")) ? parseCS(doc, d.get("ColorSpace") || d.get("CS"), res) : null;
     if (sp.codec === "DCTDecode" || sp.codec === "DCT") {
-      var bm = await createBitmap(sp.data, w, h); var cv = canvasOf(bm.width, bm.height), cx = cv.getContext("2d"); cx.drawImage(bm, 0, 0); var id = cx.getImageData(0, 0, bm.width, bm.height);
-      if (bm.close) bm.close(); if (id.width !== w || id.height !== h) { w = id.width; h = id.height; rgba = new Uint8ClampedArray(w * h * 4); n = w * h; }
-      rgba.set(id.data); if (cs === CS_GRAY && false) { /* the browser already converted */ }
-      if (decode && cs && cs.n === 3 && decode[0] === 1 && decode[1] === 0) for (i = 0; i < n * 4; i += 4) { rgba[i] = 255 - rgba[i]; rgba[i + 1] = 255 - rgba[i + 1]; rgba[i + 2] = 255 - rgba[i + 2]; }
-      return finishMasks(doc, d, res, { w: w, h: h, rgba: rgba }, opt);
+      var small = f < 0.75, bm = await createBitmap(sp.data, small ? Math.max(1, Math.ceil(w * f)) : w, small ? Math.max(1, Math.ceil(h * f)) : h, small);
+      var inv3 = !!(decode && cs && cs.n === 3 && decode[0] === 1 && decode[1] === 0);
+      if (opt.allowBitmap && !inv3 && !d.has("SMask") && !d.has("Mask")) return { w: bm.width, h: bm.height, ow: ow, oh: oh, bitmap: bm }; /* drawn straight from the decoder, no pixel copy */
+      var cv = canvasOf(bm.width, bm.height), cx = cv.getContext("2d"); cx.drawImage(bm, 0, 0); var id = cx.getImageData(0, 0, bm.width, bm.height);
+      if (bm.close) bm.close(); w = id.width; h = id.height; n = w * h; rgba = id.data;
+      if (inv3) for (i = 0; i < n * 4; i += 4) { rgba[i] = 255 - rgba[i]; rgba[i + 1] = 255 - rgba[i + 1]; rgba[i + 2] = 255 - rgba[i + 2]; }
+      return finishMasks(doc, d, res, { w: w, h: h, ow: ow, oh: oh, rgba: rgba }, opt);
     }
-    var data = sp.data;
+    var data = sp.data, k = f <= 0.5 ? Math.floor(1 / f) : 1; /* k: every k x k block of source pixels becomes one pixel */
+    if (k >= 2 && !huge || (huge && f < 0.4)) {
+      if (huge) k = Math.max(k, Math.ceil(Math.sqrt(w * h / 100e6)));
+      var rd = reducedRaster(doc, d, data, w, h, k, bpc, isMask, decode, cs, opt, res); if (rd) { rd.ow = ow; rd.oh = oh; return finishMasks(doc, d, res, rd, opt); }
+      if (huge) throw ViewError("ImageError", "bad image size");
+    }
+    rgba = new Uint8ClampedArray(w * h * 4);
     if (isMask) {
       var inv0 = decode && decode[0] === 1, rowB = (w + 7) >> 3, col = opt.color || [0, 0, 0];
       for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { var bit = ((data[y * rowB + (x >> 3)] || 0) >> (7 - (x & 7))) & 1, paint = inv0 ? bit === 1 : bit === 0, o = (y * w + x) * 4; rgba[o] = col[0]; rgba[o + 1] = col[1]; rgba[o + 2] = col[2]; rgba[o + 3] = paint ? 255 : 0; }
-      return { w: w, h: h, rgba: rgba, stencil: true };
+      return { w: w, h: h, ow: ow, oh: oh, rgba: rgba, stencil: true };
     }
     if (!cs) cs = CS_GRAY; var nc = cs.n || 1, maxv = Math.pow(2, bpc) - 1, rowBytes = (w * nc * bpc + 7) >> 3, dmin = [], dmax = [];
     for (i = 0; i < nc; i++) { if (decode && decode.length >= nc * 2) { dmin.push(decode[i * 2]); dmax.push(decode[i * 2 + 1]); } else if (cs.indexed) { dmin.push(0); dmax.push(maxv); } else if (cs.range) { dmin.push(cs.range[i * 2]); dmax.push(cs.range[i * 2 + 1]); } else { dmin.push(0); dmax.push(1); } }
@@ -206,26 +222,77 @@
         if (maskKey && maskKey.length >= nc * 2 && nc === 1 && raw0 >= maskKey[0] && raw0 <= maskKey[1]) rgba[o2 + 3] = 0;
       }
     }
-    return finishMasks(doc, d, res, { w: w, h: h, rgba: rgba }, opt);
+    return finishMasks(doc, d, res, { w: w, h: h, ow: ow, oh: oh, rgba: rgba }, opt);
   }
   async function finishMasks(doc, d, res, img, opt) {
     var sm = doc.get(d.get("SMask")), mk = doc.get(d.get("Mask"));
     if (sm instanceof Stream && !opt.noMask) {
-      try { var m = await decodeRaster(doc, sm, res, { noMask: true }); img = combineAlpha(img, m, function (r, g, b) { return r; }); } catch (e) { /* ignore a bad mask */ }
+      try { var m = await decodeRaster(doc, sm, res, { noMask: true, want: opt.want }); img = combineAlpha(img, m, function (r, g, b) { return r; }); } catch (e) { /* ignore a bad mask */ }
     } else if (mk instanceof Stream && !opt.noMask) {
-      try { var m2 = await decodeRaster(doc, mk, res, { noMask: true, color: [0, 0, 0] }); img = combineAlpha(img, m2, function (r, g, b, a) { return a; }); } catch (e) { /* ignore */ }
+      try { var m2 = await decodeRaster(doc, mk, res, { noMask: true, color: [0, 0, 0], want: opt.want }); img = combineAlpha(img, m2, function (r, g, b, a) { return a; }); } catch (e) { /* ignore */ }
     }
     return img;
   }
   function combineAlpha(img, m, pick) {
     var W = Math.max(img.w, m.w), H = Math.max(img.h, m.h), out = new Uint8ClampedArray(W * H * 4);
     for (var y = 0; y < H; y++) { var iy = Math.min(img.h - 1, Math.floor(y * img.h / H)), my = Math.min(m.h - 1, Math.floor(y * m.h / H)); for (var x = 0; x < W; x++) { var ix = Math.min(img.w - 1, Math.floor(x * img.w / W)), mx = Math.min(m.w - 1, Math.floor(x * m.w / W)), a = (iy * img.w + ix) * 4, b = (my * m.w + mx) * 4, o = (y * W + x) * 4; out[o] = img.rgba[a]; out[o + 1] = img.rgba[a + 1]; out[o + 2] = img.rgba[a + 2]; out[o + 3] = Math.round(pick(m.rgba[b], m.rgba[b + 1], m.rgba[b + 2], m.rgba[b + 3]) * img.rgba[a + 3] / 255); } }
-    return { w: W, h: H, rgba: out };
+    return { w: W, h: H, ow: img.ow, oh: img.oh, rgba: out };
   }
-  function createBitmap(bytes, w, h) {
-    var blob = new Blob([bytes], { type: "image/jpeg" });
-    if (typeof createImageBitmap === "function") return createImageBitmap(blob, { colorSpaceConversion: "none" }).catch(function () { return createImageBitmap(blob); });
-    return Promise.reject(ViewError("ImageError", "no JPEG decoder"));
+  function createBitmap(data, w, h, scaled) {
+    var blob = typeof Blob !== "undefined" && data instanceof Blob ? (data.type === "image/jpeg" ? data : data.slice(0, data.size, "image/jpeg")) : new Blob([data], { type: "image/jpeg" });
+    if (typeof createImageBitmap !== "function") return Promise.reject(ViewError("ImageError", "no JPEG decoder"));
+    var plain = function () { return createImageBitmap(blob, { colorSpaceConversion: "none" }).catch(function () { return createImageBitmap(blob); }); };
+    /* resizeWidth/Height make the browser decode at a reduced size (a fraction of the memory and time of a full decode) */
+    return scaled ? createImageBitmap(blob, { colorSpaceConversion: "none", resizeWidth: w, resizeHeight: h, resizeQuality: "medium" }).catch(plain) : plain();
+  }
+  /* Decodes a raw (not JPEG) picture straight to 1/k of its size: every k x k block is averaged while the rows are read, so the
+     full-size pixel array never exists. Handles stencil masks, 1-8 bit gray/indexed and 8-bit RGB; returns null for anything else. */
+  function reducedRaster(doc, d, data, w, h, k, bpc, isMask, decode, cs, opt) {
+    var mode, rowBytes, LR = null, LG = null, LB = null, LA = null, maxv = Math.pow(2, bpc) - 1, key = null, i;
+    if (isMask) { mode = 0; rowBytes = (w + 7) >> 3; }
+    else {
+      if (!cs) cs = CS_GRAY; var nc = cs.n || 1; rowBytes = (w * nc * bpc + 7) >> 3; key = numArr(doc, d.get("Mask"));
+      if (nc === 1 && bpc <= 8) {
+        var a0 = 0, a1 = 1; if (decode && decode.length >= 2) { a0 = decode[0]; a1 = decode[1]; } else if (cs.indexed) { a1 = maxv; } else if (cs.range) { a0 = cs.range[0]; a1 = cs.range[1]; }
+        LR = new Uint8Array(maxv + 1); LG = new Uint8Array(maxv + 1); LB = new Uint8Array(maxv + 1);
+        for (i = 0; i <= maxv; i++) { var c = cs.rgb([a0 + i * (a1 - a0) / maxv]); LR[i] = c[0]; LG[i] = c[1]; LB[i] = c[2]; }
+        if (key && key.length >= 2) { LA = new Uint8Array(maxv + 1).fill(1); for (i = key[0]; i <= key[1] && i <= maxv; i++) LA[i] = 0; }
+        mode = cs === CS_GRAY && bpc === 8 && !LA ? 3 : 1; /* 3: plain 8-bit gray, the raw values are averaged and mapped afterwards (the mapping is a straight line) */
+      } else if (nc === 3 && bpc === 8 && cs === CS_RGB && !decode && !(key && key.length)) mode = 2;
+      else return null;
+    }
+    if (data.length < rowBytes * h) { var pd = new Uint8Array(rowBytes * h); pd.set(data); data = pd; } /* a cut-off stream reads as black/zero instead of failing */
+    var ow = Math.ceil(w / k), oh = Math.ceil(h / k), out = new Uint8ClampedArray(ow * oh * 4);
+    var aR = new Float64Array(ow), aG = new Float64Array(ow), aB = new Float64Array(ow), aA = new Float64Array(ow), col = opt.color || [0, 0, 0], inv0 = !!(decode && decode[0] === 1);
+    for (var oy = 0; oy < oh; oy++) {
+      var y0 = oy * k, y1 = Math.min(h, y0 + k), nrows = y1 - y0; aR.fill(0); aG.fill(0); aB.fill(0); aA.fill(0);
+      for (var y = y0; y < y1; y++) {
+        var rs = y * rowBytes, X, xs, xe, xx, v, sum, r, g, b, q, cn;
+        for (X = 0; X < ow; X++) {
+          xs = X * k; xe = xs + k; if (xe > w) xe = w;
+          if (mode === 3) { sum = 0; for (xx = xs; xx < xe; xx++) sum += data[rs + xx]; aR[X] += sum; }
+          else if (mode === 2) { r = 0; g = 0; b = 0; for (xx = xs; xx < xe; xx++) { q = rs + xx * 3; r += data[q]; g += data[q + 1]; b += data[q + 2]; } aR[X] += r; aG[X] += g; aB[X] += b; }
+          else if (mode === 0) { cn = 0; for (xx = xs; xx < xe; xx++) { v = (data[rs + (xx >> 3)] >> (7 - (xx & 7))) & 1; if (inv0 ? v === 1 : v === 0) cn++; } aA[X] += cn; }
+          else {
+            r = 0; g = 0; b = 0; cn = 0;
+            for (xx = xs; xx < xe; xx++) {
+              v = bpc === 8 ? data[rs + xx] : ((data[rs + ((xx * bpc) >> 3)] >> (8 - bpc - ((xx * bpc) & 7))) & maxv);
+              if (!LA || LA[v]) { r += LR[v]; g += LG[v]; b += LB[v]; cn++; }
+            }
+            aR[X] += r; aG[X] += g; aB[X] += b; aA[X] += cn;
+          }
+        }
+      }
+      for (var X2 = 0; X2 < ow; X2++) {
+        var nn = nrows * Math.min(k, w - X2 * k), o = (oy * ow + X2) * 4;
+        if (mode === 0) { out[o] = col[0]; out[o + 1] = col[1]; out[o + 2] = col[2]; out[o + 3] = Math.round(255 * aA[X2] / nn); }
+        else if (mode === 3) { var gi = Math.max(0, Math.min(maxv, Math.round(aR[X2] / nn))); out[o] = LR[gi]; out[o + 1] = LG[gi]; out[o + 2] = LB[gi]; out[o + 3] = 255; }
+        else if (mode === 1 && LA) { var op = aA[X2]; if (op > 0) { out[o] = aR[X2] / op; out[o + 1] = aG[X2] / op; out[o + 2] = aB[X2] / op; out[o + 3] = Math.round(255 * op / nn); } }
+        else if (mode === 1) { out[o] = aR[X2] / nn; out[o + 1] = aG[X2] / nn; out[o + 2] = aB[X2] / nn; out[o + 3] = 255; }
+        else { out[o] = aR[X2] / nn; out[o + 1] = aG[X2] / nn; out[o + 2] = aB[X2] / nn; out[o + 3] = 255; }
+      }
+    }
+    return { w: ow, h: oh, rgba: out, stencil: isMask };
   }
 
   /* ================= CCITT G3 / G4 fax decoder ================= */
@@ -670,22 +737,28 @@
     if (sub instanceof Name && sub.n === "Image") return this.drawImage(x, res);
   };
   Renderer.prototype.drawImage = async function (st, res) {
-    var doc = this.doc, gs = this.gs, self = this, img;
+    var doc = this.doc, gs = this.gs, self = this, img, keep = false;
     var isMask = gd(doc, st.dict, "ImageMask") === true || gd(doc, st.dict, "IM") === true;
     var col = isMask ? (gs.fill && /^rgb\((\d+),(\d+),(\d+)\)/.exec(gs.fill)) : null; col = col ? [+col[1], +col[2], +col[3]] : [0, 0, 0];
-    var key = st; var cached = this.sh.imgCache.get(st);
-    if (cached && !isMask) img = cached;
+    /* the picture is decoded at twice the size it is drawn at (never smaller than 16 px); bigger sources are reduced while decoding */
+    var m = gs.ctm, dw = Math.hypot(m[0], m[1]), dh = Math.hypot(m[2], m[3]), want = this.opt.fullRes || !(dw > 0 && dh > 0) ? null : { w: Math.max(16, Math.ceil(dw * 2)), h: Math.max(16, Math.ceil(dh * 2)) };
+    var cached = this.sh.imgCache.get(st), cow = cached && (cached.ow || cached.w), coh = cached && (cached.oh || cached.h);
+    if (cached && !isMask && cached.w >= Math.min(cow, want ? want.w : cow) * 0.98 && cached.h >= Math.min(coh, want ? want.h : coh) * 0.98) { img = cached; keep = true; }
     else {
-      try { img = await decodeRaster(doc, st, res, { color: col }); } catch (e) { if (e && e.name === "RenderingCancelled") throw e; img = null; if (e && e.name === "Unsupported") img = { placeholder: true }; }
-      if (img && !isMask && !img.placeholder && img.w * img.h < 4e6) this.sh.imgCache.set(st, img);
+      try { img = await decodeRaster(doc, st, res, { color: col, want: want, allowBitmap: true }); } catch (e) { if (e && e.name === "RenderingCancelled") throw e; img = null; if (e && e.name === "Unsupported") img = { placeholder: true }; }
+      if (img && !isMask && !img.placeholder && img.w * img.h < 4e6) { var old = this.sh.imgCache.get(st); if (old && old.bitmap && old.bitmap.close) old.bitmap.close(); this.sh.imgCache.set(st, img); keep = true; }
     }
     if (!img) return;
-    await this.paint(async function (c) {
-      c.save(); c.globalAlpha = gs.fa; c.transform(1, 0, 0, -1, 0, 1);
-      if (img.placeholder) { c.fillStyle = "#e6e6e6"; c.fillRect(0, 0, 1, 1); c.restore(); return; }
-      var cv = canvasOf(img.w, img.h), cx = cv.getContext("2d"), id = cx.createImageData(img.w, img.h); id.data.set(img.rgba); cx.putImageData(id, 0, 0);
-      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(cv, 0, 0, 1, 1); c.restore();
-    });
+    try {
+      await this.paint(async function (c) {
+        c.save(); c.globalAlpha = gs.fa; c.transform(1, 0, 0, -1, 0, 1);
+        if (img.placeholder) { c.fillStyle = "#e6e6e6"; c.fillRect(0, 0, 1, 1); c.restore(); return; }
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+        if (img.bitmap) { c.drawImage(img.bitmap, 0, 0, 1, 1); c.restore(); return; }
+        var cv = canvasOf(img.w, img.h), cx = cv.getContext("2d"), id = cx.createImageData(img.w, img.h); id.data.set(img.rgba); cx.putImageData(id, 0, 0);
+        c.drawImage(cv, 0, 0, 1, 1); c.restore();
+      });
+    } finally { if (img.bitmap && !keep && img.bitmap.close) img.bitmap.close(); }
   };
   Renderer.prototype.inlineImage = async function (lx, res) {
     var doc = this.doc, d = new Dict(), p = lx.p, b = lx.b, ABB = { BPC: "BitsPerComponent", CS: "ColorSpace", D: "Decode", DP: "DecodeParms", F: "Filter", H: "Height", IM: "ImageMask", I: "Interpolate", W: "Width" };
@@ -891,7 +964,7 @@
   PageProxy.prototype.cleanup = function () { return true; };
   PageProxy.prototype.getViewport = function (o) { o = o || {}; var rot = o.rotation === undefined ? this.rotate : o.rotation; return new Viewport(this.view, rot, o.scale || 1, o.offsetX, o.offsetY); };
   PageProxy.prototype.render = function (o) {
-    var self = this, docp = this._d, doc = docp.doc, ctx = o.canvasContext, vp = o.viewport, mode = o.annotationMode === undefined ? 1 : o.annotationMode, r = new Renderer(doc, ctx, vp.transform, docp.shared, {});
+    var self = this, docp = this._d, doc = docp.doc, ctx = o.canvasContext, vp = o.viewport, mode = o.annotationMode === undefined ? 1 : o.annotationMode, r = new Renderer(doc, ctx, vp.transform, docp.shared, { fullRes: !!o.fullRes });
     var p = (async function () {
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); if (o.background) { ctx.fillStyle = o.background; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); } ctx.restore();
       ctx.save(); r.setT(vp.transform); r.applyGS(); var v = self.view, cp = new Path2D(); cp.rect(v[0], v[1], v[2] - v[0], v[3] - v[1]); ctx.clip(cp);
@@ -945,18 +1018,24 @@
     if (!(n >= 1 && n <= this.numPages)) return Promise.reject(ViewError("InvalidPageRequest", "page " + n + " does not exist"));
     return Promise.resolve(new PageProxy(this, this.doc.getPage(n - 1), n - 1));
   };
-  DocProxy.prototype.destroy = function () { this.shared.imgCache.clear(); this.shared.fonts.clear(); return Promise.resolve(); };
-  /* open(bytes) -> Promise<DocProxy>. Throws PasswordException for files that need a password. */
+  DocProxy.prototype.destroy = function () { this.shared.imgCache.forEach(function (v) { if (v && v.bitmap && v.bitmap.close) v.bitmap.close(); }); this.shared.imgCache.clear(); this.shared.fonts.clear(); return Promise.resolve(); };
+  /* open(input) -> Promise<DocProxy>. input: bytes, an ArrayBuffer, a Blob/File (read lazily inside a Web Worker) or an already loaded DTApdf.Doc.
+     Throws PasswordException for files that need a password. */
   function open(input, opt) {
-    return new Promise(function (resolve, reject) {
+    return (async function () {
       try {
-        var d = P.Doc.load(input instanceof Uint8Array ? input : new Uint8Array(input), opt);
-        if (!d.getPageCount()) throw ViewError("InvalidPDFException", "This PDF has no pages."); resolve(new DocProxy(d));
+        var d;
+        if (input instanceof P.Doc) d = input;
+        else if (input && typeof input === "object" && typeof input.size === "number" && typeof input.slice === "function" && !(input instanceof Uint8Array)) d = await P.Doc.loadAsync(input, opt);
+        else d = P.Doc.load(input instanceof Uint8Array ? input : new Uint8Array(input), opt);
+        if (!d.getPageCount()) throw ViewError("InvalidPDFException", "This PDF has no pages.");
+        return new DocProxy(d);
       } catch (e) {
-        if (e && e.code === "encrypted") { var pe = ViewError("PasswordException", e.message); pe.code = 1; reject(pe); }
-        else if (e && e.code === "not-pdf") reject(ViewError("InvalidPDFException", e.message)); else reject(e);
+        if (e && e.code === "encrypted") { var pe = ViewError("PasswordException", e.message); pe.code = 1; throw pe; }
+        if (e && e.code === "not-pdf") throw ViewError("InvalidPDFException", e.message);
+        throw e;
       }
-    });
+    })();
   }
   /* PDF.js-shaped entry point so existing tool code keeps working */
   function getDocument(o) { return { promise: open(o && o.data !== undefined ? o.data : o) }; }

@@ -65,7 +65,7 @@
  <button class="btn" type="button" data-reset><span data-en="Reset" data-hi="रीसेट">Reset</span></button>
 </div><!--/DTA:ACTIONS-->
 <div class="panel">
- <label class="drop"><input id="f" type="file" accept="application/pdf,.pdf"><span id="dt" data-en="Tap to choose a PDF form" data-hi="PDF फॉर्म चुनने के लिए टैप करें">Tap to choose a PDF form</span></label>
+ <label class="drop"><input id="f" type="file" accept="application/pdf,.pdf" data-max-mb="2000"><span id="dt" data-en="Tap to choose a PDF form" data-hi="PDF फॉर्म चुनने के लिए टैप करें">Tap to choose a PDF form</span></label>
  <div id="ctl" hidden>
   <p class="hint" id="info"></p>
   <div class="ftb" role="toolbar" aria-label="Tools">
@@ -170,10 +170,12 @@ button.fw{cursor:pointer;text-align:center;line-height:1;padding:0;color:#12206b
 <script defer src="/js/dta-pdf-data.js"></script>
 <script defer src="/js/dta-pdf-font.js"></script>
 <script defer src="/js/dta-pdfview.js"></script>
+<script defer src="/js/dta-pdf-ops.js"></script>
+<script defer src="/js/dta-pdf-job.js"></script>
 <script defer src="/js/dta-core.js"></script>
 <script defer src="/js/tools-data.js"></script>
 <script defer src="/js/tool.js"></script>
-<script defer src="/js/dta-pdf.js"></script><script defer src="/js/img.js"></script>
+<script defer src="/js/img.js"></script>
 <script type="module" src="/js/pg/tools-pdf-fill.js"></script>
 </body>
 </html>

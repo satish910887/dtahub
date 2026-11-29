@@ -295,6 +295,8 @@
   };
   BlobSource.prototype.copy = function (off, len) { return this._raw(off, len); };
   BlobSource.prototype.ref = function (off, len) { return this.blob.slice(off, off + len); };
+  BlobSource.prototype.trim = function () { this.blocks.clear(); };
+  MemSource.prototype.trim = function () {};
   function isBlobLike(x) { return !!x && typeof x === "object" && typeof x.size === "number" && typeof x.slice === "function" && !(x instanceof Uint8Array) && !(x instanceof ArrayBuffer) && typeof x.read !== "function"; }
   function toSource(input) {
     if (input && typeof input.read === "function" && typeof input.ref === "function" && typeof input.size === "number") return input;
@@ -364,6 +366,8 @@
     this.crypt = makeCrypt(this, ed, id0); this.cache.clear(); this._os.clear(); this._osBytes = 0;
   };
   Doc.prototype.root = function () { return this.get(this.trailer.get("Root")); };
+  /* lets go of parsed-object and read caches (they are rebuilt on demand); used by long jobs that go through many big files */
+  Doc.prototype.trim = function () { this.cache.clear(); this._os.clear(); this._osBytes = 0; if (this.src && this.src.trim) this.src.trim(); return this; };
 
   /* classic cross-reference table: `pos` is just after the word "xref". Returns the trailer dictionary, or null when the table is unusable. */
   Doc.prototype._readXrefTable = function (pos, hint) {
@@ -799,11 +803,30 @@
     }
     if (!info) throw PdfError("image", "damaged JPEG file"); info.adobe = adobe; return info;
   }
+  function jpegDict(i) {
+    var d = mkDict({ Type: N("XObject"), Subtype: N("Image"), Width: i.w, Height: i.h, BitsPerComponent: i.bpc, ColorSpace: N(i.n === 1 ? "DeviceGray" : i.n === 4 ? "DeviceCMYK" : "DeviceRGB"), Filter: N("DCTDecode") });
+    if (i.n === 4 && i.adobe) d.set("Decode", [1, 0, 1, 0, 1, 0, 1, 0]);
+    return d;
+  }
   Doc.prototype.embedJpg = function (bytes) {
     bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    var i = jpegInfo(bytes), d = mkDict({ Type: N("XObject"), Subtype: N("Image"), Width: i.w, Height: i.h, BitsPerComponent: i.bpc, ColorSpace: N(i.n === 1 ? "DeviceGray" : i.n === 4 ? "DeviceCMYK" : "DeviceRGB"), Filter: N("DCTDecode") });
-    if (i.n === 4 && i.adobe) d.set("Decode", [1, 0, 1, 0, 1, 0, 1, 0]);
-    var st = new Stream(d, bytes); return Promise.resolve({ ref: this.add(st), width: i.w, height: i.h, scale: function (k) { return { width: i.w * k, height: i.h * k }; } });
+    var i = jpegInfo(bytes), st = new Stream(jpegDict(i), bytes);
+    return Promise.resolve({ ref: this.add(st), width: i.w, height: i.h, scale: function (k) { return { width: i.w * k, height: i.h * k }; } });
+  };
+  /* Like embedJpg, but the picture stays a Blob: the browser keeps it outside the JavaScript heap (and may keep it on disk), so a PDF
+     made of hundreds of big photos does not have to hold them all in memory. `head` = the first bytes of the file (enough to reach
+     the frame header, 64 KB is plenty). The writer copies the Blob into the output without reading it. */
+  Doc.prototype.embedJpgBlob = function (blob, head) {
+    head = head instanceof Uint8Array ? head : new Uint8Array(head);
+    var i = jpegInfo(head), st = new Stream(jpegDict(i));
+    st._src = {
+      kind: "blob", size: blob.size,
+      ref: function (o, l) { return blob.slice(o, o + l); },
+      copy: function (o, l) { if (typeof root.FileReaderSync !== "function") throw PdfError("env", "a Blob can only be read synchronously inside a Web Worker"); return new Uint8Array(new root.FileReaderSync().readAsArrayBuffer(blob.slice(o, o + l))); },
+      read: function (o, l) { return this.copy(o, l); }, trim: function () {}
+    };
+    st._off = 0; st._len = blob.size;
+    return Promise.resolve({ ref: this.add(st), width: i.w, height: i.h, scale: function (k) { return { width: i.w * k, height: i.h * k }; } });
   };
   Doc.prototype.embedPng = function (bytes) {
     bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);

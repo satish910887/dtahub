@@ -1,30 +1,31 @@
-var pdfjs=null,doc=null,bytes=null,file=null,tool=null,items=[],sel=null,ink="#111111",sigData=null,uid=0,PG=[],IM={},FV={},FD={},hist=[],hp=-1,hasForm=false;
+var doc=null,file=null,tool=null,items=[],sel=null,ink="#111111",sigData=null,uid=0,PG=[],IM={},FV={},FD={},hist=[],hp=-1,hasForm=false;
 var DRAG={hl:1,white:1,redact:1,box:1,oval:1,line:1,arrow:1,pen:1},SHAPE={hl:1,white:1,redact:1,box:1,oval:1},LINEY={line:1,arrow:1,pen:1},TXT={text:1,date:1,stamp:1};
 function msg(id,t){var e=$(id);e.hidden=!t;if(t)e.textContent=t}
-async function lib(){if(!pdfjs){pdfjs=DTApdfView}return pdfjs}
-var FONTMAP={h:["Helvetica","HelveticaBold","HelveticaOblique","HelveticaBoldOblique"],t:["TimesRoman","TimesRomanBold","TimesRomanItalic","TimesRomanBoldItalic"],c:["Courier","CourierBold","CourierOblique","CourierBoldOblique"]};
+var SHOWN=2000,ioNear=null,ioFar=null; /* pages laid out in the editor (the rest of a very long file stays in the PDF as it is) */
 var CSSF={h:"Arial,Helvetica,sans-serif",t:"'Times New Roman',Times,serif",c:"'Courier New',Courier,monospace"};
-function fidx(it){return(it.b?1:0)+(it.i?2:0)}
-function stdName(it){var a=FONTMAP[it.f||"h"];return a[it.b&&it.i?3:it.i?2:it.b?1:0]}
 $("f").addEventListener("change",async function(){
  var f=this.files[0];if(!f)return;msg("err","");msg("ok","");
  try{
   $("dt").textContent=L("Opening...","खोल रहे हैं...");
-  var P=await lib();bytes=new Uint8Array(await f.arrayBuffer());file=f;
-  doc=await P.getDocument({isEvalSupported:false,data:bytes.slice()}).promise;
+  /* the file is read in the background worker in pieces and pages are painted there: a 300 MB scan opens like a small file */
+  var nd=await DTApdfJob.view(f),prev=doc;doc=nd;file=f;if(prev){try{prev.destroy()}catch(e){}}
+  if(ioNear){ioNear.disconnect();ioFar.disconnect()}
   items=[];sel=null;PG=[];FV={};FD={};hist=[];hp=-1;$("pages").textContent="";
-  var maxW=Math.min(820,Math.max(260,($("pages").parentNode.clientWidth||340)-4)),io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){io.unobserve(e.target);draw(+e.target.dataset.i)}})},{rootMargin:"500px"});
-  var n=Math.min(doc.numPages,200);
+  var maxW=Math.min(820,Math.max(260,($("pages").parentNode.clientWidth||340)-4));
+  /* a page is painted when it is near the screen and its picture is released when it is far away, so memory stays small however long the file is */
+  ioNear=new IntersectionObserver(function(es){es.forEach(function(e){var i=+e.target.dataset.i,g=PG[i];if(!g)return;g.near=e.isIntersecting;if(e.isIntersecting)draw(i);else stopDraw(g)})},{rootMargin:"600px"});
+  ioFar=new IntersectionObserver(function(es){es.forEach(function(e){var g=PG[+e.target.dataset.i];if(!g)return;g.far=!e.isIntersecting;if(g.far)free(g)})},{rootMargin:"3000px"});
+  var n=Math.min(doc.numPages,SHOWN);
   for(var i=1;i<=n;i++){
    var p=await doc.getPage(i),vp=p.getViewport({scale:1}),sc=maxW/vp.width,d=document.createElement("div");
    d.className="fpg";d.dataset.i=i-1;d.style.width=maxW+"px";d.style.height=Math.round(vp.height*sc)+"px";
    PG[i-1]={page:p,scale:sc,el:d,w:vp.width,h:vp.height};
-   d.addEventListener("click",place);d.addEventListener("pointerdown",dstart);$("pages").appendChild(d);io.observe(d);
+   d.addEventListener("click",place);d.addEventListener("pointerdown",dstart);$("pages").appendChild(d);ioNear.observe(d);ioFar.observe(d);
   }
   $("ctl").hidden=false;$("dt").textContent=f.name;
-  $("info").textContent=doc.numPages+L(" page(s)"," पन्ने")+(doc.numPages>200?L(" (first 200 shown, edits still apply to the first 200)"," (पहले 200 दिख रहे हैं)"):"")+" • "+sizeOf(f.size);
+  $("info").textContent=doc.numPages+L(" page(s)"," पन्ने")+(doc.numPages>SHOWN?L(" (first "+SHOWN+" shown for editing; the other pages stay as they are)"," (संपादन के लिए पहले "+SHOWN+" दिख रहे हैं; बाकी पन्ने जैसे हैं वैसे रहेंगे)"):"")+" • "+sizeOf(f.size);
   hasForm=false;$("ffi").hidden=true;
-  try{var tmp=DTApdf.Doc.load(bytes.slice()),nf=tmp.getForm().getFields().length;if(nf){hasForm=true;$("ffi").hidden=false;$("ffi").textContent=L("This PDF has "+nf+" fillable fields. Tap the blue boxes on the pages to fill them.","इस PDF में "+nf+" भरने वाले फील्ड हैं। पन्नों पर नीले बॉक्स पर टैप करके भरें।")}}catch(e){}
+  try{var fi=await DTApdfJob.run("formInfo",{file:f},{lane:"view"}),nf=fi.fields;if(nf){hasForm=true;$("ffi").hidden=false;$("ffi").textContent=L("This PDF has "+nf+" fillable fields. Tap the blue boxes on the pages to fill them.","इस PDF में "+nf+" भरने वाले फील्ड हैं। पन्नों पर नीले बॉक्स पर टैप करके भरें।")}}catch(e){}
   $("xrdw").hidden=true;commit(true);setTool(null);sync();
  }catch(e){
   $("ctl").hidden=true;$("dt").textContent=L("Tap to choose a PDF","PDF चुनने के लिए टैप करें");
@@ -32,13 +33,18 @@ $("f").addEventListener("change",async function(){
  }
 });
 async function draw(i){
- var g=PG[i];if(!g||g.done)return;g.done=1;
+ var g=PG[i];if(!g||g.done||g.busy)return;g.busy=1;
  var dpr=Math.min(2,window.devicePixelRatio||1),vp=g.page.getViewport({scale:g.scale*dpr}),c=document.createElement("canvas");
  c.width=Math.round(vp.width);c.height=Math.round(vp.height);c.style.width="100%";c.style.height="100%";c.style.display="block";
- g.el.insertBefore(c,g.el.firstChild);
- try{await g.page.render({canvasContext:c.getContext("2d"),viewport:vp,annotationMode:2}).promise}catch(e){}
- if(hasForm)widgets(g,i);
+ g.el.insertBefore(c,g.el.firstChild);g.canvas=c;
+ var task=g.page.render({canvasContext:c.getContext("2d"),viewport:vp,annotationMode:2});g.task=task;
+ try{await task.promise;g.done=1}catch(e){ /* cancelled (the page was scrolled away) or could not be painted: it is tried again when it comes back */ c.width=c.height=0;c.remove();if(g.canvas===c)g.canvas=null}
+ g.task=null;g.busy=0;
+ if(g.done&&hasForm&&!g.wd){g.wd=1;widgets(g,i)}
+ if(g.done&&!g.near&&g.far)free(g);
 }
+function stopDraw(g){if(g&&g.task){try{g.task.cancel()}catch(e){}}}
+function free(g){if(!g||g.busy||!g.canvas)return;g.canvas.width=g.canvas.height=0;g.canvas.remove();g.canvas=null;g.done=0}
 /* ---------- on-page form fields ---------- */
 async function widgets(g,pi){
  var an;try{an=await g.page.getAnnotations({intent:"display"})}catch(e){return}
@@ -248,12 +254,13 @@ $("all").onclick=function(){
  PG.forEach(function(g,i){if(i===base.page)return;var c=JSON.parse(JSON.stringify(base));c.id=++uid;c.page=i;if(c.x+(c.w||20)>g.w||c.y+(c.h||20)>g.h)clamp(c);items.push(c);mount(c);n++});
  commit();toast(L("Added to "+n+" more page(s).","और "+n+" पन्नों पर जोड़ा गया।"));
 };
-/* image upload */
-$("imf").addEventListener("change",function(){
+/* image upload: a big photo is reduced (in the background) to what a stamp needs, so it neither fills memory nor makes the PDF huge */
+$("imf").addEventListener("change",async function(){
  var f=this.files[0];if(!f){tool=null;setTool(null);return}
- var r=new FileReader();r.onload=function(){var i=new Image();i.onload=function(){
-  var k="im"+(++uid);IM.pick={k:k,url:r.result,w:i.naturalWidth,h:i.naturalHeight,png:/png/.test(f.type)};toast(L("Image ready. Tap on the page to place it.","इमेज तैयार। पन्ने पर टैप करके लगाएं।"));
- };i.onerror=function(){toast(L("Could not read this image.","यह इमेज नहीं खुली।"),"err")};i.src=r.result};r.readAsDataURL(f);
+ try{
+  var r=await DTApdfJob.run("shrink",{file:f,maxDim:1800}),url=await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.onerror=function(){rej(fr.error)};fr.readAsDataURL(r.blob)});
+  IM.pick={k:"im"+(++uid),url:url,w:r.w,h:r.h,png:r.png};toast(L("Image ready. Tap on the page to place it.","इमेज तैयार। पन्ने पर टैप करके लगाएं।"));
+ }catch(e){toast(L("Could not read this image.","यह इमेज नहीं खुली।"),"err")}
 });
 /* ---------- signature pad ---------- */
 var sp=$("spad"),sx=sp.getContext("2d"),drawing=false,last=null,SK="dta_sig_v1";
@@ -277,113 +284,34 @@ $("sedit").onclick=function(){$("sigp").hidden=false};
 $("sforget").onclick=function(){try{localStorage.removeItem(SK)}catch(e){}sigData=null;delete IM.sig;$("ssaved").hidden=true;toast(L("Saved signature removed.","सेव किया हस्ताक्षर हटाया।"))};
 try{var sv=JSON.parse(localStorage.getItem(SK)||"null");if(sv&&sv.url&&/^data:image\/png;base64,/.test(sv.url)){sigData=sv;IM.sig=sv;$("ssaved").hidden=false}}catch(e){}
 /* ---------- export ---------- */
-function rgb(h){return DTApdf.rgb(parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255)}
-function geom(pg){var cb=pg.getCropRect(),r=((pg.getRotation().angle%360)+360)%360;return{x0:cb.x,y0:cb.y,W:cb.width,H:cb.height,r:r,vw:r%180?cb.height:cb.width,vh:r%180?cb.width:cb.height}}
-function PT(g,x,y){switch(g.r){case 90:return[g.x0+y,g.y0+x];case 180:return[g.x0+g.W-x,g.y0+y];case 270:return[g.x0+g.W-y,g.y0+g.H-x];default:return[g.x0+x,g.y0+g.H-y]}}
-function ptsOf(g,pts){return pts.map(function(p){return PT(g,p[0],p[1])})}
-function ellipsePts(x,y,w,h){var o=[],n=48,i;for(i=0;i<n;i++){var a=i/n*2*Math.PI;o.push([x+w/2+Math.cos(a)*w/2,y+h/2+Math.sin(a)*h/2])}return o}
-function needsRaster(fnt,lines,size){return !fnt.canEncode(lines.join(""))}
-async function drawItem(pdf,pg,g,it,fonts){
- var col=rgb(it.ink||"#111111"),T=it.type,O=DTApdf;
- async function fnt(){var n=stdName(it);if(!fonts[n])fonts[n]=await pdf.embedFont(O.StandardFonts[n]);return fonts[n]}
- if(TXT[T]){
-  var lines=(it.text||"").split("\n");if(!lines.join("").trim())return;
-  var font=await fnt(),sz=it.size,raster=needsRaster(font,lines,sz);
-  if(!raster){
-   lines.forEach(function(l,j){var q=PT(g,it.x+(it.box?8:0),it.y+(it.box?2:0)+.945*sz+j*1.2*sz);pg.drawText(l,{x:q[0],y:q[1],size:sz,font:font,color:col,rotate:O.degrees(g.r)})});
-   if(it.box){var wd=0;lines.forEach(function(l){wd=Math.max(wd,font.widthOfTextAtSize(l,sz))});var bw=wd+16,bh=lines.length*1.2*sz+4;
-    pg.drawPolygon(ptsOf(g,[[it.x,it.y],[it.x+bw,it.y],[it.x+bw,it.y+bh],[it.x,it.y+bh]]),{borderColor:col,borderWidth:1.6})}
-  }else{
-   var K=4,c=document.createElement("canvas"),c2=c.getContext("2d"),ff=(it.i?"italic ":"")+(it.b?"bold ":"")+sz*K+'px "Noto Sans Devanagari",'+CSSF[it.f||"h"];c2.font=ff;
-   var wd2=0;lines.forEach(function(l){wd2=Math.max(wd2,c2.measureText(l).width)});
-   c.width=Math.ceil(wd2)+4;c.height=Math.ceil(lines.length*1.2*sz*K)+4;c2.font=ff;c2.fillStyle=it.ink;c2.textBaseline="alphabetic";
-   lines.forEach(function(l,j){c2.fillText(l,0,.945*sz*K+j*1.2*sz*K)});
-   var png=await pdf.embedPng(c.toDataURL("image/png")),q2=PT(g,it.x,it.y+c.height/K);pg.drawImage(png,{x:q2[0],y:q2[1],width:c.width/K,height:c.height/K,rotate:O.degrees(g.r)});
-  }
- }else if(T==="tick"||T==="cross"){
-  var S=it.size,P=function(px,py){var q=PT(g,it.x+px*S,it.y+py*S);return{x:q[0],y:q[1]}},o={thickness:S*.13,color:col,cap:"round"};
-  if(T==="tick"){pg.drawLine(Object.assign({start:P(.12,.55),end:P(.38,.82)},o));pg.drawLine(Object.assign({start:P(.38,.82),end:P(.88,.18)},o))}
-  else{pg.drawLine(Object.assign({start:P(.2,.2),end:P(.8,.8)},o));pg.drawLine(Object.assign({start:P(.8,.2),end:P(.2,.8)},o))}
- }else if(T==="sig"||T==="img"){
-  var rec=IM[it.dk],im=/^data:image\/jpe?g/.test(rec.url)?await pdf.embedJpg(rec.url):await pdf.embedPng(rec.url),q3=PT(g,it.x,it.y+it.h);
-  pg.drawImage(im,{x:q3[0],y:q3[1],width:it.w,height:it.h,rotate:O.degrees(g.r)});
- }else if(SHAPE[T]){
-  var rect=[[it.x,it.y],[it.x+it.w,it.y],[it.x+it.w,it.y+it.h],[it.x,it.y+it.h]];
-  if(T==="hl")pg.drawPolygon(ptsOf(g,rect),{color:col,opacity:.4,blendMode:"Multiply"});
-  else if(T==="white")pg.drawPolygon(ptsOf(g,rect),{color:O.rgb(1,1,1)});
-  else if(T==="redact")pg.drawPolygon(ptsOf(g,rect),{color:O.rgb(0,0,0)});
-  else if(T==="box")pg.drawPolygon(ptsOf(g,rect),{borderColor:col,borderWidth:it.lw});
-  else pg.drawPolygon(ptsOf(g,ellipsePts(it.x,it.y,it.w,it.h)),{borderColor:col,borderWidth:it.lw});
- }else if(T==="pen"){
-  pg.drawPolygon(ptsOf(g,it.pts),{borderColor:col,borderWidth:it.lw,round:true,close:false});
- }else if(T==="line"||T==="arrow"){
-  var a=PT(g,it.x,it.y),b=PT(g,it.x2,it.y2);
-  pg.drawLine({start:{x:a[0],y:a[1]},end:{x:b[0],y:b[1]},thickness:it.lw,color:col,cap:"round"});
-  if(T==="arrow"){var an=Math.atan2(it.y2-it.y,it.x2-it.x),hl=Math.max(8,it.lw*5),tri=[[it.x2,it.y2],[it.x2-hl*Math.cos(an-.45),it.y2-hl*Math.sin(an-.45)],[it.x2-hl*Math.cos(an+.45),it.y2-hl*Math.sin(an+.45)]];pg.drawPolygon(ptsOf(g,tri),{color:col})}
- }
+/* Text the standard PDF fonts cannot write (Hindi and so on) is drawn here, because the page has the fonts, and goes to the worker as a picture. */
+async function rasterText(it){
+ var lines=(it.text||"").split("\n"),sz=it.size,K=4,c=document.createElement("canvas"),c2=c.getContext("2d"),ff=(it.i?"italic ":"")+(it.b?"bold ":"")+sz*K+'px "Noto Sans Devanagari",'+CSSF[it.f||"h"];
+ try{await document.fonts.load(ff,lines.join(""))}catch(e){}
+ c2.font=ff;var wd=0;lines.forEach(function(l){wd=Math.max(wd,c2.measureText(l).width)});
+ c.width=Math.ceil(wd)+4;c.height=Math.ceil(lines.length*1.2*sz*K)+4;c2.font=ff;c2.fillStyle=it.ink||"#111111";c2.textBaseline="alphabetic";
+ lines.forEach(function(l,j){c2.fillText(l,0,.945*sz*K+j*1.2*sz*K)});
+ var b=await new Promise(function(r){c.toBlob(r,"image/png")});
+ return{png:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height,k:K};
 }
 $("go").onclick=async function(){
  if(!doc)return;var b=$("go"),old=b.textContent;msg("err","");msg("ok","");
  var wm=$("xwm").value.trim(),pn=$("xpn").value,ti=$("xti").value.trim(),au=$("xau").value.trim(),nFill=Object.keys(FD).length;
  if(!items.length&&!nFill&&!wm&&!pn&&!ti&&!au){msg("err",L("Add something to the PDF first.","पहले PDF में कुछ जोड़ें।"));return}
  b.disabled=true;b.textContent=L("Working...","काम हो रहा है...");
+ var job=null,ui=DTApdfJob.progress($("err"),function(){if(job)job.cancel()});
  try{
-  var O=DTApdf,pdf=DTApdf.Doc.load(bytes.slice()),fonts={},skipped=0,flatten=$("xfl").checked;
-  var redactPages={};items.forEach(function(it){if(it.type==="redact")redactPages[it.page]=1});
-  var raster=$("xrd").checked&&Object.keys(redactPages).length>0;
-  if(nFill||(raster&&hasForm)){
-   try{
-    var form=pdf.getForm();
-    Object.keys(FD).forEach(function(nm){
-     try{var f=form.getField(nm),v=FV[nm];
-      var kd=f.kind();
-      if(kd==="text")f.setText(String(v));
-      else if(kd==="checkbox"){v?f.check():f.uncheck()}
-      else if(kd==="radio"){if(v)f.select(v)}
-      else if(kd==="dropdown"||kd==="list"){f.select(v)}
-      else skipped++;
-     }catch(e){skipped++}
-    });
-    if(flatten||raster){try{form.updateFieldAppearances();form.flatten()}catch(e){}}
-   }catch(e){}
+  var rasters={},images={},meas=DTApdf.Doc.create().embedFont("Helvetica");
+  for(var i=0;i<items.length;i++){
+   var it=items[i];
+   if(TXT[it.type]){var tx=String(it.text||"");if(tx.trim()&&!meas.canEncode(tx.split("\n").join(""))){rasters[it.id]=await rasterText(it)}}
+   else if(it.type==="sig"||it.type==="img"){var rec=IM[it.dk];if(rec)images[it.dk]={url:rec.url}}
   }
-  var pgs=pdf.getPages();
-  for(var i=0;i<items.length;i++){var it=items[i],pg=pgs[it.page];if(!pg)continue;await drawItem(pdf,pg,geom(pg),it,fonts)}
-  if(wm||pn){
-   var hf=await pdf.embedFont(O.StandardFonts.HelveticaBold),rf=await pdf.embedFont(O.StandardFonts.Helvetica),N=pgs.length,wmOk=/^[\x20-\x7e\xa0-\xff]*$/.test(wm);
-   pgs.forEach(function(pg,idx){
-    var g=geom(pg);
-    if(wm&&wmOk){
-     var sz=Math.min(g.vw/(wm.length*.42),g.vw*.16),tw=hf.widthOfTextAtSize(wm,sz),dx=Math.SQRT1_2,dy=-Math.SQRT1_2,nx=-dy,ny=dx,
-      sx2=g.vw/2-dx*tw/2+nx*sz*.35,sy2=g.vh/2-dy*tw/2+ny*sz*.35,q=PT(g,sx2,sy2);
-     pg.drawText(wm,{x:q[0],y:q[1],size:sz,font:hf,color:O.rgb(.5,.5,.5),opacity:+$("xwo").value/100,rotate:O.degrees(45+g.r)});
-    }
-    if(pn){
-     var two=/2$/.test(pn),txt=two?"Page "+(idx+1)+" of "+N:""+(idx+1),ps=10,w2=rf.widthOfTextAtSize(txt,ps),vx=pn.charAt(1)==="c"?(g.vw-w2)/2:g.vw-36-w2,vy=pn.charAt(0)==="b"?g.vh-22:30,q2=PT(g,vx,vy);
-     pg.drawText(txt,{x:q2[0],y:q2[1],size:ps,font:rf,color:O.rgb(.25,.25,.25),rotate:O.degrees(g.r)});
-    }
-   });
-  }
-  if(ti)pdf.setTitle(ti);if(au)pdf.setAuthor(au);
-  var out=await pdf.save();
-  if(raster){
-   b.textContent=L("Removing hidden text...","छुपा टेक्स्ट हटा रहे हैं...");
-   var P=await lib(),rd=await P.getDocument({isEvalSupported:false,data:out.slice()}).promise,src=DTApdf.Doc.load(out),fin=DTApdf.Doc.create();
-   for(var i2=0;i2<src.getPageCount();i2++){
-    if(redactPages[i2]){
-     var rp=await rd.getPage(i2+1),v1=rp.getViewport({scale:1}),sc=Math.min(2.4,3200/Math.max(v1.width,v1.height)),v2=rp.getViewport({scale:sc}),cv=document.createElement("canvas");
-     cv.width=Math.round(v2.width);cv.height=Math.round(v2.height);var cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);
-     await rp.render({canvasContext:cx,viewport:v2}).promise;
-     var jb=await new Promise(function(r){cv.toBlob(r,"image/jpeg",.92)}),ji=await fin.embedJpg(new Uint8Array(await jb.arrayBuffer())),np=fin.addPage([v1.width,v1.height]);
-     np.drawImage(ji,{x:0,y:0,width:v1.width,height:v1.height});cv.width=cv.height=1;
-    }else{var cp=await fin.copyPages(src,[i2]);fin.addPage(cp[0])}
-   }
-   if(ti)fin.setTitle(ti);if(au)fin.setAuthor(au);
-   out=await fin.save();
-  }
-  saveBlob(new Blob([out],{type:"application/pdf"}),baseName(file)+"-edited.pdf");
-  msg("ok",L("Done ✓ ","हो गया ✓ ")+items.length+L(" item(s) and "," चीज़ें और ")+nFill+L(" form field(s)"," फॉर्म फील्ड")+(skipped?L(" ("+skipped+" field(s) could not be filled, for example Hindi text in a form field)"," ("+skipped+" फील्ड नहीं भरे जा सके, जैसे फॉर्म फील्ड में हिंदी)"):"")+" • "+sizeOf(out.length));
- }catch(e){console.error(e);msg("err",e&&e.code==="encrypted"?L("This PDF is password protected, so it cannot be edited here.","यह PDF पासवर्ड वाली है, यहाँ एडिट नहीं हो सकती।"):L("Could not save the PDF.","PDF सेव नहीं हो पाई।"))}
- b.disabled=false;b.textContent=old;
+  job=DTApdfJob.run("fill",{file:file,items:items,FV:FV,FD:Object.keys(FD),hasForm:hasForm,flatten:$("xfl").checked,images:images,rasters:rasters,rasterRedact:$("xrd").checked,wm:wm,wmOpacity:+$("xwo").value/100,pn:pn,title:ti,author:au},{onProgress:ui.update});
+  var r=await job;
+  saveBlob(r.blob,baseName(file)+"-edited.pdf");
+  msg("ok",L("Done ✓ ","हो गया ✓ ")+items.length+L(" item(s) and "," चीज़ें और ")+nFill+L(" form field(s)"," फॉर्म फील्ड")+(r.skipped?L(" ("+r.skipped+" field(s) could not be filled, for example Hindi text in a form field)"," ("+r.skipped+" फील्ड नहीं भरे जा सके, जैसे फॉर्म फील्ड में हिंदी)"):"")+" • "+sizeOf(r.blob.size));
+ }catch(e){console.error(e);msg("err",e&&e.code==="encrypted"?L("This PDF is password protected, so it cannot be edited here.","यह PDF पासवर्ड वाली है, यहाँ एडिट नहीं हो सकती।"):DTApdfJob.explain(e,"Could not save the PDF.","PDF सेव नहीं हो पाई।"))}
+ ui.end();b.disabled=false;b.textContent=old;
 };
 setTool(null);
