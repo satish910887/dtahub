@@ -200,6 +200,7 @@ h1{font-size:clamp(2.15rem,8.4vw,3.9rem);line-height:1.06;margin:20px 0 14px;fon
 .pal-bg.open .pal{transform:none}
 .pal-in{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line)}
 .pal-in input{flex:1;height:56px;border:0;background:transparent;color:var(--text);font-size:1.05rem;outline:none;min-width:0}
+.pal-try{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px 0}.pal-try[hidden]{display:none}.pal-try span{font-size:.7rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-right:2px}.pal-try button{padding:6px 12px;border-radius:99px;border:1px solid var(--line2);background:var(--card2);color:var(--text);font:600 .82rem inherit;font-family:inherit;cursor:pointer}.pal-try button:hover{border-color:var(--a1)}
 .pal-list{overflow:auto;padding:8px;overscroll-behavior:contain}
 .pal-list h5{margin:10px 10px 4px;font-size:.7rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
 .pal-list a,.pal-list button{display:flex;width:100%;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;border:0;background:transparent;color:var(--text);font-size:.95rem;text-align:left;cursor:pointer}
@@ -732,4 +733,13 @@ html:not(.lg-seen) .nav .logo .lg-sh{animation:lgSh .95s 1s ease-in-out both}
 /* Homepage polish */
 .hero2 .hero-stats{display:grid;grid-template-columns:auto auto;justify-content:start;gap:10px 30px}
 @media(max-width:559px){.cgrid.c7>.ccard:last-child:nth-child(odd){grid-column:1/-1}}
-@media(min-width:900px){.fd ul{grid-template-columns:1fr 1fr;column-gap:18px}.fd li a{min-height:28px;padding:3px 0;font-size:.9rem}.foot-in{grid-template-columns:1.4fr .8fr .8fr 1.6fr}}
+@media(min-width:900px){.fd ul{display:block;columns:2;column-gap:18px}.fd ul li{break-inside:avoid}.fd li a{min-height:28px;padding:3px 0;font-size:.9rem}.foot-in{grid-template-columns:1.4fr .8fr .8fr 1.6fr}}
+
+/* phones: category tiles are one short row (icon + name + count) instead of a tall stack, so tools start sooner */
+@media(max-width:559px){
+  .c7 .ccard{flex-direction:row;text-align:left;gap:10px;padding:11px 12px}
+  .c7 .ccard .ico{width:40px;height:40px;border-radius:12px;flex:none}
+  .c7 .ccard>span:last-child{align-items:flex-start;min-width:0;text-align:left}
+  .c7 .ccard b{font-size:.88rem;line-height:1.2}
+}
+@media(max-width:520px){.card .tag.free{display:none}}

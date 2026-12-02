@@ -267,7 +267,7 @@
   function esc(s) { return D.esc(s); }
   function build() {
     pal = document.createElement("div"); pal.className = "pal-bg"; pal.setAttribute("role", "dialog"); pal.setAttribute("aria-modal", "true"); pal.setAttribute("aria-label", "Search");
-    pal.innerHTML = '<div class="pal"><div class="pal-in">' + D.icon("search", 20) + '<input id="palIn" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palList"><kbd>Esc</kbd></div><div class="pal-list" id="palList" role="listbox"></div><div class="pal-foot"><span>↑↓ ' + "navigate" + '</span><span>↵ open</span><span>Esc close</span></div></div>';
+    pal.innerHTML = '<div class="pal"><div class="pal-in">' + D.icon("search", 20) + '<input id="palIn" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palList"><kbd>Esc</kbd></div><div class="pal-try" id="palTry" hidden></div><div class="pal-list" id="palList" role="listbox"></div><div class="pal-foot"><span>↑↓ ' + "navigate" + '</span><span>↵ open</span><span>Esc close</span></div></div>';
     document.body.appendChild(pal); palIn = pal.querySelector("input"); palList = pal.querySelector(".pal-list");
     pal.addEventListener("mousedown", function (e) { if (e.target === pal) close(); });
     palIn.addEventListener("input", function () { sel = 0; render(); });
@@ -276,12 +276,16 @@
       else if (e.key === "Enter") { e.preventDefault(); run(items[sel]); } else if (e.key === "Tab") e.preventDefault();
     });
     palList.addEventListener("click", function (e) { var a = e.target.closest("[data-i]"); if (a) { e.preventDefault(); run(items[+a.getAttribute("data-i")]); } });
+    pal.querySelector("#palTry").addEventListener("click", function (e) { var b = e.target.closest("[data-try]"); if (b) { palIn.value = b.getAttribute("data-try"); sel = 0; render(); palIn.focus(); } });
   }
-  function tools(q) {
-    var toks = q.toLowerCase().split(/\s+/).filter(Boolean);
-    var rank = function (t) { var n = (t.en + " " + t.hi + " " + t.id).toLowerCase(); return toks.every(function (x) { return n.indexOf(x) === 0 || n.indexOf(" " + x) > -1 || n.indexOf("-" + x) > -1; }) ? 0 : 1; };
-    return D.TOOLS.filter(function (t) { var h = (t.en + " " + t.hi + " " + t.den + " " + t.dhi + " " + t.id + " " + D.cat(t.cat).en).toLowerCase(); return toks.every(function (x) { return h.indexOf(x) > -1; }); })
-      .map(function (t, i) { return { t: t, i: i, r: rank(t) }; }).sort(function (a, b) { return a.r - b.r || a.i - b.i; }).map(function (x) { return x.t; });
+  /* Guides come from kb-blog.js, fetched the first time the palette opens (about 4 KB, cached for offline) */
+  var gAsked = 0;
+  function loadGuides() {
+    if (window.DTAKB) { D.setGuides(DTAKB.blog); return; }
+    if (gAsked) return; gAsked = 1;
+    var sc = document.createElement("script"); sc.src = "/js/kb-blog.js";
+    sc.onload = function () { if (window.DTAKB) { D.setGuides(DTAKB.blog); if (pal && pal.classList.contains("open")) render(); } };
+    document.head.appendChild(sc);
   }
   function render() {
     var q = palIn.value.trim(), out = [], html = "";
@@ -292,9 +296,12 @@
       var fv = DTAfav.list().map(D.tool).filter(Boolean), rc = DTArecent().map(D.tool).filter(Boolean);
       sec(L("Favourites", "पसंदीदा"), fv.map(T)); sec(L("Recently used", "हाल में इस्तेमाल"), rc.slice(0, 5).map(T));
       sec(L("All tools", "सभी टूल्स"), D.TOOLS.map(T).slice(0, 8));
-    } else sec(L("Tools", "टूल्स"), tools(q).slice(0, 8).map(T));
-    var cats = D.CATS.filter(function (c) { return !q || (c.en + " " + c.hi).toLowerCase().indexOf(q.toLowerCase()) > -1; }).map(function (c) { return { href: D.catUrl(c), ic: D.icon(c.icon, 20), label: c[lang], sub: L("Category", "श्रेणी") }; });
-    sec(L("Categories", "श्रेणियां"), q ? cats : cats.slice(0, 0));
+    } else {
+      var hits = D.searchAll(q, { limit: 24 }), by = function (ty, n) { return hits.filter(function (h) { return h.type === ty; }).slice(0, n).map(function (h) { return h.item; }); };
+      sec(L("Tools", "टूल्स"), by("tool", 7).map(T));
+      sec(L("Categories", "श्रेणियां"), by("cat", 2).map(function (c) { return { href: D.catUrl(c), ic: D.icon(c.icon, 20), label: c[lang], sub: L("Category", "श्रेणी") }; }));
+      sec(L("Guides", "गाइड्स"), by("guide", 3).map(function (g) { return { href: "/blog/" + g.slug, ic: D.icon("text", 20), label: g[lang], sub: L("Guide", "गाइड") }; }));
+    }
     var acts = [
       { ic: D.icon(theme === "dark" ? "sun" : "moon", 20), label: theme === "dark" ? L("Switch to light mode", "लाइट मोड चालू करें") : L("Switch to dark mode", "डार्क मोड चालू करें"), fn: setTheme },
       { ic: D.icon("globe", 20), label: lang === "en" ? "हिंदी में बदलें" : "Switch to English", fn: setLang },
@@ -303,6 +310,8 @@
     ].filter(function (a) { return !q || a.label.toLowerCase().indexOf(q.toLowerCase()) > -1; });
     sec(L("Actions", "एक्शन"), acts);
     if (!out.length) html = '<h5>' + esc(L("No results", "कोई नतीजा नहीं")) + '</h5><a href="/contact#request">' + D.icon("plus", 20) + "<span>" + esc(L("Request this tool", "यह टूल मांगें")) + "</span></a>";
+    var tr = document.getElementById("palTry");
+    if (tr) { tr.hidden = !!q; if (!q) tr.innerHTML = "<span>" + esc(L("Try", "आज़माएं")) + "</span>" + ["photo chhota karo", "pdf jodo", "emi", "resume banao"].map(function (x) { return '<button type="button" data-try="' + esc(x) + '">' + esc(x) + "</button>"; }).join(""); }
     items = out; if (sel >= out.length) sel = 0; palList.innerHTML = html;
     var on = palList.querySelector(".on"); palIn.setAttribute("aria-activedescendant", on ? on.id : "");
   }
@@ -312,7 +321,7 @@
   }
   function run(it) { if (!it) return; close(); if (it.href) location.assign(it.href); else if (it.fn) it.fn(); }
   function open() {
-    if (!pal) build(); lastFocus = document.activeElement; menu(false);
+    if (!pal) build(); lastFocus = document.activeElement; menu(false); loadGuides();
     palIn.placeholder = L("Search tools, categories, actions…", "टूल, श्रेणी, एक्शन खोजें…"); palIn.value = ""; sel = 0; render();
     pal.classList.add("open"); setTimeout(function () { palIn.focus(); }, 30); document.body.style.overflow = "hidden";
   }

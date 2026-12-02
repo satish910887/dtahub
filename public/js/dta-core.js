@@ -244,5 +244,106 @@
     }
   };
 
+  /* ---------------- search: Hinglish-aware, typo-tolerant ranking over a small catalogue ---------------- */
+  C.search = (function () {
+    var STOP = Object.create(null);
+    ("a an the of in on at to for and or my me i is are do does how what want need please with from by it this that tool tools online free " +
+      "ka ki ke ko hai hain ho hu hoon tha thi se mein men mai par pe ek aur ya kya kaise kese kaisa karna karo kare karen karne kar krna krdo kardo chahiye chahie chahta chahti mujhe mere meri mera apna apni apne yeh ye woh wo liye lie wala wali wale " +
+      "का की के को है हैं में से पर और या एक क्या कैसे करना करो करें करे चाहिए मुझे मेरा मेरी अपना अपनी ये वो लिए").split(" ").forEach(function (w) { STOP[w] = 1; });
+    /* strip accents, the Devanagari nukta, chandrabindu -> anusvara, punctuation; split digits from letters ("50kb" -> "50 kb") */
+    function norm(s) {
+      return String(s == null ? "" : s).normalize("NFD").toLowerCase()
+        .replace(/[̀-़ͯ]/g, "").replace(/ँ/g, "ं")
+        .replace(/₹/g, " rupees ").replace(/%/g, " percent ")
+        .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+        .replace(/(\p{N})(\p{L})/gu, "$1 $2").replace(/(\p{L})(\p{N})/gu, "$1 $2")
+        .replace(/\s+/g, " ").trim();
+    }
+    /* loose spelling key for Roman words: photo = foto, chhota = chota, pdff = pdf, goodd = good */
+    var PH = [[/ph/g, "f"], [/ck/g, "k"], [/kh/g, "k"], [/gh/g, "g"], [/jh/g, "j"], [/sh/g, "s"], [/ee/g, "i"], [/oo/g, "u"], [/aa/g, "a"], [/w/g, "v"], [/z/g, "j"], [/(.)\1+/g, "$1"]];
+    function key(w) { if (!/^[a-z]+$/.test(w)) return w; for (var i = 0; i < PH.length; i++) w = w.replace(PH[i][0], PH[i][1]); return w; }
+    /* optimal-string-alignment distance (counts a swap of two neighbours as one edit); gives up above max */
+    function lev(a, b, max) {
+      var n = a.length, m = b.length; if (Math.abs(n - m) > max) return max + 1;
+      var p2 = null, p1 = [], c = [], i, j, best;
+      for (j = 0; j <= m; j++) p1[j] = j;
+      for (i = 1; i <= n; i++) {
+        c = [i]; best = i;
+        for (j = 1; j <= m; j++) {
+          var cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1, v = Math.min(p1[j] + 1, c[j - 1] + 1, p1[j - 1] + cost);
+          if (i > 1 && j > 1 && a.charCodeAt(i - 1) === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === b.charCodeAt(j - 1)) v = Math.min(v, p2[j - 2] + 1);
+          c[j] = v; if (v < best) best = v;
+        }
+        if (best > max) return max + 1; p2 = p1; p1 = c;
+      }
+      return p1[m];
+    }
+    /* how well one typed word matches one catalogue word, 0..1 */
+    function sim(t, tk, w, wk) {
+      if (w === t) return 1;
+      var tl = t.length;
+      if (tl >= 2 && w.indexOf(t) === 0) return .72 + .2 * tl / w.length;
+      /* a slip in the first letter is rare, and allowing it matches unrelated words (jodo ~ todo) */
+      var same = tk.charAt(0) === wk.charAt(0);
+      if (wk === tk && same) return .8;
+      if (same && tk.length >= 3 && wk.indexOf(tk) === 0 && (tk.length >= 4 || wk.length <= tk.length + 2)) return .62 + .15 * tk.length / wk.length;
+      if (tl >= 3 && w.indexOf(t) > 0) return .45;
+      if (tl >= 4 && tk.length >= 3 && same) {
+        var mx = tl >= 9 ? 2 : 1, d = lev(tk, wk, mx); if (d <= mx) return .5 - .1 * d;
+        if (tk.length >= 5 && lev(tk, wk.slice(0, tk.length), 1) <= 1) return .38; /* still typing: "compres" */
+      }
+      return 0;
+    }
+    var isNum = function (t) { return /^\p{N}+$/u.test(t); };
+    return {
+      norm: norm, key: key, lev: lev, stop: STOP,
+      /* docs: [{ id, boost?, name?, f: [[weight, text], ...] }] */
+      build: function (docs) {
+        return docs.map(function (d, i) {
+          var words = [], text = [];
+          d.f.forEach(function (f) { var n = norm(f[1]); text.push(n); n.split(" ").forEach(function (w) { if (w) words.push({ w: w, k: key(w), x: f[0] }); }); });
+          return { d: d, i: i, words: words, text: " " + text.join(" | ") + " ", name: " " + norm(d.name || "") + " " };
+        });
+      },
+      /* ranked [{ id, doc, score, partial }]; every typed word must match unless nothing does (then the closest, partial) */
+      run: function (idx, q, o) {
+        o = o || {};
+        var qn = norm(q); if (!qn) return [];
+        var raw = qn.split(" "), toks = raw.filter(function (t, i) { return !STOP[t] && raw.indexOf(t) === i; });
+        if (!toks.length) toks = raw.filter(function (t, i) { return raw.indexOf(t) === i; });
+        var hard = toks.filter(function (t) { return !isNum(t); }), soft = toks.filter(isNum);
+        if (!hard.length) { hard = soft; soft = []; }
+        var tk = hard.map(key), out = [], need = hard.length;
+        idx.forEach(function (e) {
+          if (o.type && e.d.type !== o.type) return;
+          var sc = 0, hit = 0, nameAll = true, h, b, x, s;
+          for (h = 0; h < hard.length; h++) {
+            b = 0; var inName = false;
+            for (x = 0; x < e.words.length; x++) {
+              var wd = e.words[x]; s = sim(hard[h], tk[h], wd.w, wd.k);
+              if (s > 0) { s *= wd.x; if (s > b) b = s; if (wd.x >= 9 && s >= 6) inName = true; }
+            }
+            if (b > 0) { hit++; sc += b; } if (!inName) nameAll = false;
+          }
+          if (!hit) return;
+          soft.forEach(function (t) { if (e.text.indexOf(" " + t + " ") > -1) sc += 1.5; });
+          if (qn.length >= 4) {
+            if (e.text.indexOf(" " + qn + " ") > -1) sc += 6;
+            if (e.name.indexOf(" " + qn + " ") > -1) sc += 6; if (e.name.indexOf(" " + qn) === 0) sc += 4;
+          }
+          if (nameAll && hit === need) sc += 3;
+          sc += (e.d.boost || 0) * 1.5;
+          out.push({ id: e.d.id, doc: e.d, score: sc, hit: hit, i: e.i, partial: hit < need });
+        });
+        var full = out.filter(function (r) { return !r.partial; });
+        if (full.length) out = full;
+        else out = need > 1 ? out.filter(function (r) { return r.hit >= Math.ceil(need / 2); }) : [];
+        out.sort(function (a, b) { return b.score - a.score || a.i - b.i; });
+        if (out.length && out[0].score >= 8) { var cut = out[0].score * .28; out = out.filter(function (r) { return r.score >= cut; }); } /* a clear winner hides the faint maybes */
+        return o.limit ? out.slice(0, o.limit) : out;
+      }
+    };
+  })();
+
   return C;
 });

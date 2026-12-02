@@ -55,7 +55,7 @@
  <button type="button" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-controls="mnav"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span data-en="More" data-hi="और">More</span></button>
 </nav><!--/DTA:NAV-->
 <div class="bg-glow"></div>
-<main id="main" class="tw">
+<main id="main" class="tw wide">
 <!--DTA:CRUMBS--><nav aria-label="Breadcrumb"><ol class="crumbs"><li><a href="/"><span data-en="Home" data-hi="होम">Home</span></a></li><li><a href="/category/image/"><span data-en="Image Tools" data-hi="इमेज टूल्स">Image Tools</span></a></li><li aria-current="page"><span data-en="Image Editor" data-hi="इमेज एडिटर">Image Editor</span></li></ol></nav><!--/DTA:CRUMBS-->
 <h1 data-en="Image Editor" data-hi="इमेज एडिटर">Image Editor</h1>
 <p class="lead" data-en="Crop, rotate, flip and adjust colours of a photo in your browser." data-hi="फोटो को ब्राउज़र में क्रॉप, घुमाएं, पलटें और रंग सुधारें।">Crop, rotate, flip and adjust colours of a photo in your browser.</p>
@@ -66,10 +66,13 @@
 </div><!--/DTA:ACTIONS-->
 <div class="panel">
  <label class="drop"><input id="f" type="file" accept="image/*" data-max-mb="400"><span id="dt" data-en="Tap to choose an image" data-hi="इमेज चुनने के लिए टैप करें">Tap to choose an image</span></label>
- <div id="ctl" hidden>
+ <div id="ctl" class="ie-split" hidden>
+  <div class="ie-main">
   <div class="ie-stage"><div class="ie-wrap" id="cmpw"><canvas id="cv" class="ie-cv" aria-label="Preview"></canvas><canvas id="cvo" class="ie-cv ie-ov" aria-hidden="true" hidden></canvas><i class="cdiv" id="cdiv" hidden></i><div class="ie-crop" id="cbx" hidden><b data-h="nw"></b><b data-h="ne"></b><b data-h="sw"></b><b data-h="se"></b></div></div></div>
   <input id="cmpr" type="range" min="0" max="100" value="50" hidden aria-label="Before and after slider">
   <p class="hint" id="info"></p>
+  </div>
+  <div class="ie-side">
   <div class="seg ie-top">
    <button class="btn" id="undo" type="button" data-en="↶ Undo" data-hi="↶ पीछे">↶ Undo</button><button class="btn" id="redo" type="button" data-en="↷ Redo" data-hi="↷ आगे">↷ Redo</button>
    <button class="btn" id="cmpb" type="button" aria-pressed="false" data-en="Compare" data-hi="तुलना">Compare</button><button class="btn" id="rs" type="button" data-en="Reset all" data-hi="सब रीसेट">Reset all</button>
@@ -182,6 +185,7 @@
   <div><label for="qq" data-en="Quality (JPG/WebP)" data-hi="क्वालिटी (JPG/WebP)">Quality (JPG/WebP)</label><input id="qq" type="range" min="40" max="100" value="92"></div></div>
   <label for="mx" data-en="Shrink so the longest side is at most (px, 0 = keep size)" data-hi="सबसे लंबी साइड इतने px तक छोटी करें (0 = वही साइज़)">Shrink so the longest side is at most (px, 0 = keep size)</label><input id="mx" type="number" inputmode="numeric" min="0" value="0">
   <div class="seg"><button class="btn gold" id="go" type="button" data-en="Download edited image" data-hi="एडिट की हुई इमेज डाउनलोड करें">Download edited image</button><button class="btn" id="cp" type="button" hidden data-en="Copy image" data-hi="इमेज कॉपी करें">Copy image</button></div>
+  </div>
  </div>
  <div class="err" id="err" hidden></div><div class="ok" id="ok" hidden></div>
 </div>

@@ -68,3 +68,24 @@
 
 /* long-running job: progress line with Cancel (DTApdfJob.progress) */
 .jobbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}.jobbar progress{flex:1 1 160px;min-width:120px;height:10px;accent-color:var(--gold)}.jobbar span{font-size:.9rem;color:var(--muted)}.jobbar .btn{min-height:38px}
+
+/* ---- desktop layout pass ---- */
+/* Related tools: three roomy cards in a row (they used to be squeezed to about 160px, so titles ran under the star) */
+.tw .grid.sm{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:620px){.tw .grid.sm{grid-template-columns:1fr 1fr}}
+@media(max-width:360px){.tw .grid.sm{grid-template-columns:1fr}}
+/* Wide workspace on large screens (image editor, page organizer, PDF editor, resume, invoice...): the tool uses the room a
+   desktop has, while the reading text below it keeps a comfortable line length and sits in the middle. */
+@media(min-width:1000px){
+  .tw.wide{max-width:1240px}
+  .tw.wide>.seo-about,.tw.wide>.pn,.tw.wide>.privacy-note{max-width:760px;margin-left:auto;margin-right:auto}
+  .tw.wide #ctl.ie-split:not([hidden]){display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);gap:8px 24px;align-items:start}
+  .tw.wide .ie-main{position:sticky;top:76px;min-width:0}
+  .tw.wide .ie-side{min-width:0}
+  .tw.wide .ie-cv{max-height:calc(100vh - 210px)}
+  .tw.wide .ie-stage{margin-top:0}
+  .tw.wide .ie-tabs{flex-wrap:wrap;overflow:visible}
+  /* the round Ask button keeps clear of the wide panel's right edge */
+  body:has(.tw.wide) .ast-fab .ast-fl{display:none}
+  body:has(.tw.wide) .ast-fab{min-width:50px;height:50px;padding:0 14px;right:12px}
+}

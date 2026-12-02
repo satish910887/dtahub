@@ -6,12 +6,14 @@
   var added = {}; D.TOOLS.forEach(function (t, i) { added[t.id] = { a: t.added || "", i: i }; });
   function title(c) { return c.querySelector("h3").textContent; }
   function run() {
-    var v = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean), a = cards.slice(), n = 0;
-    if (s.value === "az") a.sort(function (x, y) { return title(x).localeCompare(title(y)); });
+    var qv = q.value.trim(), a = cards.slice(), n = 0, rank = null;
+    if (qv && D.searchTools) { rank = {}; D.searchTools(qv).forEach(function (t, i) { rank[t.id] = i; }); } /* best match first */
+    if (rank) a.sort(function (x, y) { var p = rank[x.getAttribute("data-id")], r = rank[y.getAttribute("data-id")]; return (p == null ? 999 : p) - (r == null ? 999 : r); });
+    else if (s.value === "az") a.sort(function (x, y) { return title(x).localeCompare(title(y)); });
     else if (s.value === "new") a.sort(function (x, y) { var p = added[x.getAttribute("data-id")], r = added[y.getAttribute("data-id")]; return r.a < p.a ? -1 : r.a > p.a ? 1 : p.i - r.i; });
     else a.sort(function (x, y) { return added[x.getAttribute("data-id")].i - added[y.getAttribute("data-id")].i; });
     a.forEach(function (c) {
-      var h = c.getAttribute("data-q"), ok = (cat === "all" || c.getAttribute("data-cat") === cat) && v.every(function (t) { return h.indexOf(t) > -1; });
+      var ok = (cat === "all" || c.getAttribute("data-cat") === cat) && (!rank || rank[c.getAttribute("data-id")] != null);
       c.hidden = !ok; if (ok) n++; g.appendChild(c);
     });
     em.hidden = n > 0;

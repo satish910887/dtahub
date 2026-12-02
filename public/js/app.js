@@ -53,9 +53,10 @@
     requestAnimationFrame(function () { ink.style.width = on.offsetWidth + "px"; ink.style.transform = "translateX(" + on.offsetLeft + "px)"; ink.style.opacity = "1"; });
   }
   window.addEventListener("resize", function () { inkMove(); }, { passive: true });
-  function match(t, s) { if (!s) return true; var toks = s.split(/\s+/).filter(Boolean), h = (t.en + " " + t.hi + " " + t.den + " " + t.dhi + " " + t.id + " " + D.cat(t.cat).en).toLowerCase(); return toks.every(function (x) { return h.indexOf(x) > -1; }); }
   function list() {
-    var s = q.trim().toLowerCase(), l = D.TOOLS.filter(function (t) { return (cat === "all" || t.cat === cat) && match(t, s); });
+    var s = q.trim(), l;
+    if (s) return D.searchTools(s).filter(function (t) { return cat === "all" || t.cat === cat; }); /* best match first, whatever the sort says */
+    l = D.TOOLS.filter(function (t) { return cat === "all" || t.cat === cat; });
     if (sort === "az") l.sort(function (a, b) { return a.en.localeCompare(b.en); });
     else if (sort === "new") l = l.map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) { return Date.parse(b.t.added) - Date.parse(a.t.added) || b.i - a.i; }).map(function (x) { return x.t; });
     else l = l.map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) { return (b.t.featured ? 1 : 0) - (a.t.featured ? 1 : 0) || a.i - b.i; }).map(function (x) { return x.t; });
@@ -74,7 +75,7 @@
   function suggest() {
     var v = si.value.trim().toLowerCase();
     if (!v) { sug.hidden = true; si.setAttribute("aria-expanded", "false"); sugItems = []; return; }
-    sugItems = D.TOOLS.filter(function (t) { return match(t, v); }).sort(function (a, b) { var f = function (t) { var n = (t.en + " " + t.id).toLowerCase(); return n.indexOf(v) === 0 || n.indexOf(" " + v) > -1 || n.indexOf("-" + v) > -1 ? 0 : 1; }; return f(a) - f(b); }).slice(0, 5); act = sugItems.length ? 0 : -1;
+    sugItems = D.searchTools(v, 5); act = sugItems.length ? 0 : -1;
     sug.innerHTML = sugItems.length ? sugItems.map(function (t, i) {
       return '<a role="option" id="sg' + i + '" class="' + (i === act ? "on" : "") + '" href="' + D.toolUrl(t) + '">' + D.icon(t.id, 20) + "<span>" + D.esc(t[DTAlang()]) + "</span><small>" + D.esc(D.cat(t.cat)[DTAlang()]) + "</small></a>";
     }).join("") : '<a href="/contact#request">' + D.icon("plus", 20) + "<span>" + D.esc(L("No tool found. Request it?", "टूल नहीं मिला। मांगें?")) + "</span></a>";

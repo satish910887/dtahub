@@ -409,6 +409,91 @@
     return '<a class="ccard reveal" style="--h:' + (c.hue || 45) + '" href="' + api.catUrl(c) + '"><span class="ico">' + api.icon(c.icon, 22) + '</span><span><b data-en="' + e(c.en) + '" data-hi="' + e(c.hi) + '">' + e(c.en) + '</b><small data-en="' + e(c.den) + '" data-hi="' + e(c.dhi) + '">' + e(c.den) + " </small><small><span data-en=\"" + n + " tools\" data-hi=\"" + n + " टूल्स\">" + n + " tools</span></small></span></a>";
   };
 
+
+  /* Search words per tool: synonyms, Hinglish spellings and Hindi words people really type ("photo chhota karo", "pdf jodo").
+     Only describe what the tool really does. Used by DTAcore.search through api.searchTools / api.searchAll. */
+  var KW = {
+    "resume-maker": "cv curriculum vitae biodata bio data resume banao naukri job fresher ats template profile रिज़्यूमे बायोडाटा सीवी नौकरी",
+    "cover-letter": "application letter job application covering letter apply naukri ka letter patra आवेदन पत्र कवर लेटर",
+    "invoice-maker": "bill billing receipt tax invoice gst bill banao gst invoice quotation challan बिल रसीद इनवॉइस जीएसटी बिल",
+    "unit-converter": "convert units length weight area volume temperature speed kg lb km mile feet meter inch gaj bigha tola quintal celsius fahrenheit napna maap इकाई नाप कन्वर्टर",
+    "sip": "mutual fund investment returns invest monthly compounding lumpsum wealth goal inflation step up systematic investment plan म्यूचुअल फंड निवेश रिटर्न",
+    "image-editor": "photo editor edit photo crop rotate flip brightness contrast filter retouch blur background remove bg remove background sticker draw text frame curves photo edit karo foto फोटो एडिट क्रॉप ब्राइटनेस",
+    "pdf-organize": "reorder pages rotate pdf pages delete pages remove page rearrange pages page numbers watermark pdf page badlo pages hatao pdf ke pages sort pages पेज क्रम हटाएं घुमाएं",
+    "text-diff": "compare text compare two texts difference changes diff compare files similar match what changed तुलना अंतर",
+    "regex-tester": "regular expression regexp pattern match test regex find replace",
+    "hash-generator": "md5 sha1 sha256 sha512 checksum uuid guid token hmac crc32 hash verify file hash हैश",
+    "fd-calculator": "fixed deposit recurring deposit bank interest maturity tds rd fd rate fd ka byaj एफडी आरडी ब्याज मैच्योरिटी",
+    "doc-scanner": "scan document camera scanner paper to pdf scan karo cam scanner aadhaar scan photo to scan enhance black white clean scan receipt scan स्कैन स्कैनर दस्तावेज़",
+    "pdf-fill": "edit pdf fill form sign pdf signature esign annotate highlight redact whiteout stamp text on pdf pdf edit karo pdf par sign hastakshar form bharo पीडीएफ एडिट साइन फॉर्म भरें हस्ताक्षर",
+    "lorem-ipsum": "dummy text placeholder text sample text filler random text nakli text नमूना टेक्स्ट",
+    "color-palette": "colours colors hex rgb hsl color picker palette scheme contrast wcag gradient shades photo colours रंग कलर पैलेट",
+    "pdf-merge": "combine join pdf files merge pdfs one pdf jodo pdf jodna pdf ek karo multiple pdf ek pdf mein pdf join पीडीएफ जोड़ें मर्ज एक में",
+    "pdf-split": "extract pages separate pdf cut pdf split pages divide pdf pdf todo alag karo pages nikalo pdf todna पीडीएफ अलग करें पेज निकालें तोड़ें",
+    "image-to-pdf": "jpg to pdf png to pdf photo to pdf picture to pdf images to pdf photo se pdf banao jpg pdf convert फोटो से पीडीएफ इमेज टू पीडीएफ",
+    "image-compress": "reduce photo size compress photo shrink image kb mb size kam photo chhota karo chhoti chota choti image chhoti karna size reduce 20kb 50kb 100kb 200kb jpg compress photo ka size kam karo फोटो छोटी करें साइज़ कम कंप्रेस",
+    "image-resize": "change dimensions pixels width height cm inch scale photo resize passport size resize karo image size badlo photo ki size फोटो रीसाइज़ पिक्सेल",
+    "image-convert": "jpg png webp convert format change image format jpeg to png png to jpg webp to jpg photo format badlo फोटो फॉर्मेट बदलें",
+    "word-counter": "count words characters sentences paragraphs reading time letters counter word count character count shabd ginti शब्द गिनती अक्षर",
+    "case-converter": "uppercase lowercase title case sentence case camel snake kebab capital small letters capitalize badhe akshar chhote akshar केस",
+    "typing-helper": "hindi typing type hindi english to hindi roman hindi hinglish to hindi transliterate devanagari hindi likho hindi mein likhna हिंदी टाइपिंग",
+    "hindi-font-converter": "kruti dev krutidev unicode mangal devlys chanakya font converter old hindi font kruti dev to unicode unicode to kruti dev हिंदी फॉन्ट कृति देव",
+    "json-formatter": "json beautify validate format pretty print minify tree viewer fix json lint json to csv",
+    "base64": "base64 encode decode encoding image to base64 file to base64 data uri",
+    "qr-code": "qr code generator wifi qr upi qr payment qr vcard contact qr link qr barcode qr banao क्यूआर कोड यूपीआई",
+    "emi": "loan emi home loan car loan personal loan interest calculator monthly installment prepayment amortization byaj loan kist लोन ईएमआई किस्त ब्याज",
+    "age": "age calculator date of birth dob birthday zodiac how old umar kitni umar janam tithi उम्र जन्मतिथि आयु",
+    "gst": "gst calculator tax cgst sgst igst add gst remove gst inclusive exclusive tax calculator जीएसटी टैक्स",
+    "percentage": "percent percentage calculator marks percentage discount increase decrease change kitna percent pratishat प्रतिशत छूट",
+    "csv-json": "csv to json json to csv convert spreadsheet excel data table",
+    "timestamp-converter": "unix timestamp epoch date time convert time zone milliseconds seconds",
+    "jwt-decoder": "jwt token decode json web token header payload bearer auth",
+    "url-encoder": "url encode decode percent encoding query string link encode urlencode",
+    "pdf-to-image": "pdf to jpg pdf to png pdf pages to photo convert pdf into images pdf se photo pdf ko image mein extract pages as images पीडीएफ से फोटो",
+    "exam-photo": "passport size photo signature resize exam form photo online form photo 20kb 50kb 100kb photo size kb pixels hastakshar signature photo form photo parikshaa परीक्षा फोटो हस्ताक्षर",
+    "number-to-words": "amount in words rupees in words cheque number to words figure to words rashi shabdon mein ankon mein rupaye likho check likhna रुपये शब्दों में",
+    "meta-tags": "seo meta tag open graph twitter card title description og tags social preview google snippet",
+    "password": "strong password generator random password passphrase secure pin pasword paswrd सुरक्षित पासवर्ड"
+  };
+  api.KW = KW;
+  /* The catalogue the search runs over: every tool (name, ids, description, search words, category) and every category. Built once, on first use. */
+  var SX = null;
+  function sx() {
+    if (SX) return SX;
+    var core = root.DTAcore || (typeof require === "function" ? require("./dta-core.js") : null); if (!core) return null;
+    var docs = [];
+    TOOLS.forEach(function (t, i) {
+      var c = api.cat(t.cat);
+      docs.push({ id: t.id, type: "tool", name: t.en + " " + t.hi, boost: t.featured ? 1 : Math.max(0, 1 - (t.pop || 50) / 60),
+        f: [[10, t.en], [10, t.hi], [8, t.id.replace(/-/g, " ")], [7, KW[t.id] || ""], [4, t.den], [4, t.dhi], [3, c.en + " " + c.hi + " " + c.short.en]] });
+    });
+    CATS.forEach(function (c) {
+      docs.push({ id: c.id, type: "cat", name: c.en + " " + c.hi, f: [[10, c.en], [10, c.hi], [4, c.den], [4, c.dhi], [3, c.short.en]] });
+    });
+    SX = { core: core, idx: core.search.build(docs), guides: null };
+    return SX;
+  }
+  /* Guides come from kb-blog.js (loaded on demand by the search box); call this with its list. */
+  api.setGuides = function (list) {
+    var s = sx(); if (!s || !list) return;
+    s.idx = s.idx.filter(function (e) { return e.d.type !== "guide"; });
+    var docs = list.map(function (g) { return { id: g.slug, type: "guide", name: g.en + " " + g.hi, f: [[10, g.en], [10, g.hi], [4, g.desc || ""]] }; });
+    s.idx = s.idx.concat(s.core.search.build(docs).map(function (e, i) { e.i = 1000 + i; return e; }));
+    s.guides = list;
+  };
+  /* ranked results of any type: [{ type: "tool"|"cat"|"guide", id, score, partial, item }] */
+  api.searchAll = function (q, o) {
+    var s = sx(); if (!s) return [];
+    var r = s.core.search.run(s.idx, q, o);
+    return r.map(function (x) {
+      var item = x.doc.type === "tool" ? api.tool(x.id) : x.doc.type === "cat" ? api.cat(x.id) : (s.guides || []).filter(function (g) { return g.slug === x.id; })[0];
+      return { type: x.doc.type, id: x.id, score: x.score, partial: x.partial, item: item };
+    }).filter(function (x) { return x.item; });
+  };
+  api.searchTools = function (q, limit) {
+    return api.searchAll(q, { type: "tool", limit: limit }).map(function (x) { return x.item; });
+  };
+
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else { root.DTA = api; root.CATS = CATS; root.TOOLS = TOOLS; }
 })(typeof window !== "undefined" ? window : globalThis);
