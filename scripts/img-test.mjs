@@ -138,11 +138,24 @@ const PIC = { rgb1: synth(257, 129, 3), rgb2: synth(640, 480, 5), gray: synth(30
 { /* writing to a wanted size */
   const r = PIC.rgb2, sizes = [95, 85, 70, 50, 30, 10].map((q) => I.encodeJpeg(r, { quality: q }).size);
   ok(sizes.every((s, i) => i === 0 || s < sizes[i - 1]), "file size falls with quality: " + sizes.join(", "));
-  for (const target of [20000, 40000, 70000]) {
-    const f = I.fitJpeg(r, target, {}), next = f.quality < 95 ? I.encodeJpeg(r, { quality: f.quality + 1 }).size : 0;
-    ok(f.fits && f.size <= target && (f.quality >= 95 || next > target), "fit " + target + " bytes -> q" + f.quality + " gives " + f.size + " (q+1 would give " + next + "), " + f.tries + " tries");
+  /* every quality's size, to judge the search against */
+  const all = {}, c = new I.JpegCoder(r.w, r.h, r.ch, { sub: "420" }); for (let y = 0; y < r.h; y += 64) { const n = Math.min(64, r.h - y); c.feed(r.data.subarray(y * r.w * 3, (y + n) * r.w * 3), n); } c.finish(); for (let q = 5; q <= 98; q++) all[q] = c.encode(q, { optimize: true }).size; c.free();
+  let tExact = 0, tNear = 0, n = 0, worst = 0;
+  for (const frac of [0.9, 0.7, 0.5, 0.35, 0.25, 0.18, 0.12, 0.08, 0.06]) {
+    const target = Math.round(all[95] * frac);
+    const e = I.fitJpeg(r, target, { optimize: true, tolerance: 0 }), f = I.fitJpeg(r, target, { optimize: true });
+    ok(e.fits && e.size <= target && e.size === all[e.quality] && (e.quality >= 95 || all[e.quality + 1] > target), "exact search for " + target + " bytes -> q" + e.quality + " (" + e.size + " bytes); the next quality gives " + all[e.quality + 1]);
+    ok(f.fits && f.size <= target && (f.size >= target * 0.98 || f.quality >= 95 || all[f.quality + 1] > target), "search within 2% for " + target + " bytes -> q" + f.quality + " (" + f.size + " bytes)");
+    tExact += e.tries; tNear += f.tries; n++; worst = Math.max(worst, e.tries, f.tries);
   }
-  const tiny = I.fitJpeg(r, 500, {}); ok(!tiny.fits && tiny.quality === 5, "an impossible size reports fits=false at the lowest quality: " + tiny.size);
+  ok(tExact / n <= 6 && tNear / n <= 5 && worst <= 9, "the search needs few tries: " + (tExact / n).toFixed(1) + " on average for the exact highest quality, " + (tNear / n).toFixed(1) + " within 2% (worst " + worst + "; plain halving needs 9)");
+  console.log("  quality search: " + (tExact / n).toFixed(1) + " tries on average for the exact quality, " + (tNear / n).toFixed(1) + " within 2%, worst " + worst);
+  const top = I.fitJpeg(r, all[95] * 2, { optimize: true }); ok(top.fits && top.quality === 95 && top.tries === 1, "a size that the top quality already meets takes one try");
+  const capped = I.fitJpeg(r, all[95] * 2, { optimize: true, maxQuality: 80 }); ok(capped.fits && capped.quality === 80 && capped.tries === 1, "maxQuality caps the result");
+  const floor = I.fitJpeg(r, all[40], { optimize: true, minQuality: 40, tolerance: 0 }); ok(floor.fits && floor.quality === 40, "minQuality is allowed as the answer");
+  const tiny = I.fitJpeg(r, 500, {}); ok(!tiny.fits && tiny.quality === 5 && tiny.tries <= 3, "an impossible size reports fits=false at the lowest quality in " + tiny.tries + " tries: " + tiny.size);
+  const calls = []; I.fitJpeg(r, Math.round(all[95] * 0.3), { optimize: true, onTry: (t) => calls.push(t) }); ok(calls.length >= 2 && calls.every((t, i) => t === i + 1), "onTry reports each try");
+  const g = PIC.gray, gs = I.encodeJpeg(g, { quality: 95 }).size, gf = I.fitJpeg(g, Math.round(gs * 0.3), {}); ok(gf.fits && gf.size <= gs * 0.3, "a gray picture fits a wanted size too: q" + gf.quality);
 }
 { /* reduced decoding, streaming, budgets */
   const r = PIC.rgb1, bytes = jpeg(r, { quality: 90, sub: "420" }), full = dec(bytes), rnd = rng(3);
@@ -557,6 +570,7 @@ lap("jobs");
 /* ================================================================================ big photos: memory stays small */
 if (process.env.LIGHT) skipped.push("big photos (LIGHT=1)");
 else {
+  const note = (c, m) => { ok(c, m); if (c) console.log("   - " + m); };
   const BW = process.env.HEAVY ? 12000 : 6000, BH = process.env.HEAVY ? 9000 : 6000, MP = BW * BH / 1e6;
   function bigJpeg(w, h, q) {
     const parts = [], c = new I.JpegCoder(w, h, 3, { sub: "420", stream: { quality: q, chunk: 1 << 20, onData: (x) => parts.push(x) } }), tileH = 256, rnd = rng(5), tile = new Float32Array(w * tileH * 3);
@@ -567,22 +581,22 @@ else {
   let t = Date.now(); const big = bigJpeg(BW, BH, 85), file = new Blob([big]);
   console.log("  big photo: " + BW + " x " + BH + " (" + MP.toFixed(0) + " megapixels, a whole RGB picture would be " + mb(BW * BH * 3) + "), file " + mb(big.length) + ", made in " + ((Date.now() - t) / 1000).toFixed(1) + " s");
   const small = await biggest(() => run("process", { file, maxSide: 1200, format: "jpeg", quality: 85 })); let r = small.result, d = await decodeBlob(r.blob);
-  ok(r.w === 1200 && r.h === Math.round(1200 * BH / BW) && d.w === r.w && !r.streamed && r.scale >= 4 && small.max < 16e6, "big photo -> 1200 px: read at 1/" + r.scale + " size, largest array " + mb(small.max) + " (" + r.w + "x" + r.h + ", " + mb(r.size) + ")");
+  note(r.w === 1200 && r.h === Math.round(1200 * BH / BW) && d.w === r.w && !r.streamed && r.scale >= 4 && small.max < 16e6, "big photo -> 1200 px: read at 1/" + r.scale + " size, largest array " + mb(small.max) + " (" + r.w + "x" + r.h + ", " + mb(r.size) + ")");
   lap("big photo, shrink");
   t = Date.now(); const full = await biggest(() => run("process", { file, format: "jpeg", quality: 80, limits: { hold: 4e6 } })); r = full.result;
-  ok(r.streamed && r.w === BW && r.h === BH && full.max < 12e6, "big photo kept at full size, written from rows: largest array " + mb(full.max) + " instead of " + mb(BW * BH * 3) + " (output " + mb(r.size) + ", " + ((Date.now() - t) / 1000).toFixed(1) + " s)");
-  const o8 = dec(new Uint8Array(await r.blob.arrayBuffer()), { scale: 8 }), i8 = dec(big, { scale: 8 }); ok(o8.w === Math.ceil(BW / 8) && psnr(o8.data, i8.data) > 30, "the full-size result is the same picture: PSNR " + psnr(o8.data, i8.data).toFixed(1) + " at 1/8 size");
+  note(r.streamed && r.w === BW && r.h === BH && full.max < 12e6, "big photo kept at full size, written from rows: largest array " + mb(full.max) + " instead of " + mb(BW * BH * 3) + " (output " + mb(r.size) + ", " + ((Date.now() - t) / 1000).toFixed(1) + " s)");
+  const o8 = dec(new Uint8Array(await r.blob.arrayBuffer()), { scale: 8 }), i8 = dec(big, { scale: 8 }); note(o8.w === Math.ceil(BW / 8) && psnr(o8.data, i8.data) > 30, "the full-size result is the same picture: PSNR " + psnr(o8.data, i8.data).toFixed(1) + " at 1/8 size");
   lap("big photo, full size");
   t = Date.now(); const goal = Math.round(big.length / 3), sized = await biggest(() => run("process", { file, format: "jpeg", maxBytes: goal, limits: { hold: 4e6 } })); r = sized.result;
-  ok(r.streamed && r.fits && r.size <= goal && r.tries <= 9 && sized.max < 12e6, "big photo to a wanted file size (" + mb(goal) + "): " + mb(r.size) + " at quality " + r.quality + " in " + r.tries + " tries, largest array " + mb(sized.max) + " (" + ((Date.now() - t) / 1000).toFixed(1) + " s)");
+  note(r.streamed && r.fits && r.size <= goal && r.tries <= 9 && sized.max < 12e6, "big photo to a wanted file size (" + mb(goal) + "): " + mb(r.size) + " at quality " + r.quality + " in " + r.tries + " tries, largest array " + mb(sized.max) + " (" + ((Date.now() - t) / 1000).toFixed(1) + " s)");
   lap("big photo, wanted size");
-  const ld = await biggest(() => run("load", { file, maxPixels: 4e6 })); r = ld.result; ok(r.w * r.h <= 4e6 && r.w * r.h > 1e6 && new Uint8Array(r.rgba).length === r.w * r.h * 4 && r.ow === BW, "big photo for an editor: " + r.w + "x" + r.h + " working copy, largest array " + mb(ld.max));
-  let n = 0; const e = await rejects(run("process", { file, format: "jpeg", limits: { hold: 4e6 } }, { progress: () => n++, isCancelled: () => n > 30 })); ok(e && e.code === "cancelled", "a big job stops when it is cancelled (after " + n + " progress reports)");
+  const ld = await biggest(() => run("load", { file, maxPixels: 4e6 })); r = ld.result; note(r.w * r.h <= 4e6 && r.w * r.h > 1e6 && new Uint8Array(r.rgba).length === r.w * r.h * 4 && r.ow === BW, "big photo for an editor: " + r.w + "x" + r.h + " working copy, largest array " + mb(ld.max));
+  let n = 0; const e = await rejects(run("process", { file, format: "jpeg", limits: { hold: 4e6 } }, { progress: () => n++, isCancelled: () => n > 30 })); note(e && e.code === "cancelled", "a big job stops when it is cancelled (after " + n + " progress reports)");
   t = Date.now(); const PW = process.env.HEAVY ? 5000 : 3000, bigPng = await (async () => { const enc = new I.png.Encoder(PW, PW, 3, {}), band = 64, tile = new Uint8Array(PW * 3 * band); for (let y = 0; y < PW; y += band) { const n = Math.min(band, PW - y); for (let k = 0; k < n; k++) for (let x = 0; x < PW; x++) { const i = (k * PW + x) * 3, yy = y + k; tile[i] = (x * 255 / PW + (yy >> 6)) & 255; tile[i + 1] = (yy * 255 / PW) & 255; tile[i + 2] = ((x ^ yy) >> 3) & 255; } await enc.push(tile.subarray(0, n * PW * 3), n); } return cat((await enc.finish()).parts); })();
   console.log("  big PNG: " + PW + " x " + PW + " (" + (PW * PW / 1e6).toFixed(0) + " megapixels), file " + mb(bigPng.length) + ", made in " + ((Date.now() - t) / 1000).toFixed(1) + " s");
-  const pf = new Blob([bigPng]), ps = await biggest(() => run("process", { file: pf, maxSide: 800, format: "jpeg", quality: 85 })); r = ps.result; ok(r.w === 800 && r.h === 800 && ps.max < 16e6, "big PNG -> 800 px JPEG: largest array " + mb(ps.max) + " instead of " + mb(PW * PW * 3));
+  const pf = new Blob([bigPng]), ps = await biggest(() => run("process", { file: pf, maxSide: 800, format: "jpeg", quality: 85 })); r = ps.result; note(r.w === 800 && r.h === 800 && ps.max < 16e6, "big PNG -> 800 px JPEG: largest array " + mb(ps.max) + " instead of " + mb(PW * PW * 3));
   t = Date.now(); const pk = await biggest(() => run("process", { file: pf, format: "png", limits: { hold: 4e6 } })); r = pk.result; const back = await readPng(new Uint8Array(await r.blob.arrayBuffer()), {}, null).catch((x) => ({ err: x }));
-  ok(r.streamed && r.w === PW && !back.err && back.w === PW && back.data.length === PW * PW * 3 && pk.max < 16e6 + PW * PW * 3 * 0, "big PNG kept at full size, written from rows (" + mb(r.size) + ", " + ((Date.now() - t) / 1000).toFixed(1) + " s)");
+  note(r.streamed && r.w === PW && !back.err && back.w === PW && back.data.length === PW * PW * 3 && pk.max < 16e6 + PW * PW * 3 * 0, "big PNG kept at full size, written from rows (" + mb(r.size) + ", " + ((Date.now() - t) / 1000).toFixed(1) + " s)");
   lap("big photo, PNG");
 }
 

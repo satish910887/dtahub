@@ -292,23 +292,71 @@
   /* ---- helpers for a picture that is in memory ---- */
   function feedRaster(coder, r) { var band = 64, y, rl = r.w * r.ch; for (y = 0; y < r.h; y += band) { var n = Math.min(band, r.h - y); coder.feed(r.data.subarray(y * rl, (y + n) * rl), n); } coder.finish(); }
   function encodeJpeg(r, opt) { opt = opt || {}; var c = new Coder(r.w, r.h, r.ch, { sub: opt.sub }); feedRaster(c, r); var out = c.encode(opt.quality === undefined ? 85 : opt.quality, opt); c.free(); return out; }
-  /* the highest quality (between opt.minQuality and opt.maxQuality) whose file is no larger than maxBytes; fits is false when even the lowest is too big */
+  /* ---- looking for the highest quality whose file still fits a wanted size ----
+     File size follows nearly the same curve against quality for most photographs (QS: median size of ten photographs, relative to quality 95, written with optimised tables
+     at 4:2:0), so one measured size already gives a good guess for the quality to try next, and two measurements on either side of the wanted size give a better one.
+     Every try is a pass over the whole picture, so good guesses save most of the time (about 4 tries where plain halving needed 7 to 9). */
+  var QT = [1, 5, 10, 20, 30, 40, 50, 60, 70, 75, 80, 85, 90, 95, 98, 100], QS = [0.033, 0.045, 0.08, 0.136, 0.188, 0.228, 0.268, 0.311, 0.375, 0.414, 0.475, 0.561, 0.712, 1, 1.353, 1.865];
+  function lnRel(q) { /* ln of the typical size at quality q, relative to quality 95 */
+    q = Math.max(1, Math.min(100, q)); var i = 0; while (i < QT.length - 2 && q > QT[i + 1]) i++;
+    var f = (q - QT[i]) / (QT[i + 1] - QT[i]); return Math.log(QS[i]) + f * (Math.log(QS[i + 1]) - Math.log(QS[i]));
+  }
+  function qOfLnRel(t) { /* the quality (fractional) with that typical size */
+    var i = 0; while (i < QT.length - 2 && t > Math.log(QS[i + 1])) i++;
+    var a = Math.log(QS[i]), b = Math.log(QS[i + 1]); return QT[i] + (t - a) / (b - a) * (QT[i + 1] - QT[i]);
+  }
+  /* A search for the highest quality in lo..hi whose file is no larger than max (tol: how close to max is close enough, 0 = the exact highest quality).
+     next() gives the quality to try (null when the search is over); record(q, size) reports what that try gave. A size may be an estimate when the try was stopped early
+     for being too big. After the first try (the top quality) it interpolates between the best quality known to fit and the lowest known to be too big, along the curve above;
+     when the same side is hit twice in a row it goes further than the interpolation says (the curve is not the typical one), and it falls back to halving after 7 tries. */
+  function QualitySearch(max, lo, hi, tol) { this.max = max; this.lo = lo; this.hi = hi; this.tol = tol || 0; this.fit = null; this.over = null; this.hist = []; }
+  QualitySearch.prototype.record = function (q, size) {
+    var pt = { q: q, size: size }; this.hist.push(pt);
+    if (size <= this.max) { if (!this.fit || q > this.fit.q) this.fit = pt; } else if (!this.over || q < this.over.q) this.over = pt;
+  };
+  QualitySearch.prototype.next = function () {
+    var max = this.max, fit = this.fit, over = this.over, lo = this.lo, hi = this.hi, n = this.hist.length, q, t, b, h1, h2;
+    if (!fit && !over) return hi;
+    if (fit && (fit.q >= hi || fit.size >= max * (1 - this.tol))) return null;
+    if (fit && over) {
+      if (over.q - fit.q <= 1) return null;
+      if (n >= 7) q = (fit.q + over.q) >> 1;
+      else {
+        t = lnRel(fit.q); b = Math.log(over.size / fit.size) / (lnRel(over.q) - t);
+        if (!(b > 0.25 && b < 4)) b = 1;
+        q = qOfLnRel(t + Math.log(max / fit.size) / b);
+        h1 = this.hist[n - 1]; h2 = this.hist[n - 2];
+        if (h2 && (h1.size <= max) === (h2.size <= max) && over.q - fit.q > 6) q = h1.size <= max ? fit.q + 2 * (q - fit.q) : over.q - 2 * (over.q - q);
+        q = Math.round(q);
+      }
+      return Math.max(fit.q + 1, Math.min(over.q - 1, q));
+    }
+    if (over) { /* nothing fits yet: aim a little under the wanted size, measured from the lowest quality that was too big */
+      if (over.q <= lo) return null;
+      q = Math.floor(qOfLnRel(lnRel(over.q) + Math.log(max * 0.96 / over.size)));
+      return Math.max(lo, Math.min(over.q - 1, q));
+    }
+    q = Math.round(qOfLnRel(lnRel(fit.q) + Math.log(max / fit.size))); /* only a fit, below the top: look upwards */
+    return Math.max(fit.q + 1, Math.min(hi, q));
+  };
+  /* the highest quality (between opt.minQuality and opt.maxQuality) whose file is no larger than maxBytes (within opt.tolerance of it, 2% unless set; 0 for the exact
+     highest quality); fits is false when even the lowest is too big */
   function fitJpeg(r, maxBytes, opt) {
     opt = opt || {};
-    var c = new Coder(r.w, r.h, r.ch, { sub: opt.sub }), lo = opt.minQuality || 5, hi = opt.maxQuality || 95, best = null, res, mid, tries = 0;
+    var c = new Coder(r.w, r.h, r.ch, { sub: opt.sub }), lo = opt.minQuality || 5, hi = Math.max(lo, opt.maxQuality || 95), tol = opt.tolerance === undefined ? 0.02 : opt.tolerance;
+    var srch = new QualitySearch(maxBytes, lo, hi, tol), best = null, low = null, res, tries = 0, q = srch.next();
     feedRaster(c, r);
-    res = c.encode(hi, opt); tries++;
-    if (res.size <= maxBytes) { c.free(); res.fits = true; res.tries = tries; return res; }
-    res = c.encode(lo, opt); tries++;
-    if (res.size > maxBytes) { c.free(); res.fits = false; res.tries = tries; return res; }
-    best = res;
-    while (hi - lo > 1) {
-      mid = (lo + hi) >> 1; res = c.encode(mid, opt); tries++;
-      if (res.size <= maxBytes) { lo = mid; best = res; } else hi = mid;
-      if (opt.onTry) opt.onTry(tries, best);
+    while (q !== null && tries < 16) {
+      res = c.encode(q, opt); tries++; srch.record(q, res.size);
+      if (res.size <= maxBytes) best = res; else low = res;
+      if (opt.onTry) opt.onTry(tries, best || res);
+      q = srch.next();
     }
-    c.free(); best.fits = true; best.tries = tries; return best;
+    if (!best && (!srch.over || srch.over.q > lo)) { res = c.encode(lo, opt); tries++; if (res.size <= maxBytes) best = res; else low = res; }
+    c.free();
+    if (best) { best.fits = true; best.tries = tries; return best; }
+    low.fits = false; low.tries = tries; return low;
   }
-  I.JpegCoder = Coder; I.encodeJpeg = encodeJpeg; I.fitJpeg = fitJpeg; I.jpegQuantTable = quantTable;
+  I.JpegCoder = Coder; I.encodeJpeg = encodeJpeg; I.fitJpeg = fitJpeg; I.QualitySearch = QualitySearch; I.jpegQuantTable = quantTable;
   I.jpegEnc = { fdct: fdct, quantTable: quantTable, optimalTable: optimalTable, QL: QL, QC: QC, HT: HT };
 })(typeof window !== "undefined" ? window : typeof self !== "undefined" ? self : globalThis);

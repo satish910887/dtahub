@@ -238,7 +238,7 @@
       if (r.ch === 4) r = flattenRaster(r, hexRGB(a.bg));
       var sub = subOf(a, q);
       if (a.maxBytes > 0) {
-        res = I.fitJpeg(r, a.maxBytes, { sub: a.sub || "420", minQuality: a.minQuality || 5, maxQuality: Math.min(98, Math.max(a.minQuality || 5, a.quality ? Math.round(a.quality) : 95)), optimize: true, icc: icc, onTry: function (t) { C.progress(0.85 + 0.1 * Math.min(1, t / 7)); } });
+        res = I.fitJpeg(r, a.maxBytes, { sub: a.sub || "420", minQuality: a.minQuality || 5, maxQuality: Math.min(98, Math.max(a.minQuality || 5, a.quality ? Math.round(a.quality) : 95)), optimize: true, icc: icc, onTry: function (t) { C.progress(0.85 + 0.1 * Math.min(1, t / 5)); } });
         q = res.quality; tries = res.tries; fits = res.fits;
       } else res = I.encodeJpeg(r, { quality: q, sub: sub, optimize: true, icc: icc });
       return { blob: new Blob(res.parts, { type: OUT.jpeg }), quality: q, tries: tries, fits: fits, size: res.size };
@@ -264,11 +264,11 @@
   async function streamProcess(file, pr, a, plan, fmt, lim, C) {
     var bg = hexRGB(a.bg), swap = pr.orient >= 5, rwS = swap ? plan.rh : plan.rw, rhS = swap ? plan.rw : plan.rh, outW = swap ? plan.th : plan.tw, outH = swap ? plan.tw : plan.th, cache = {};
     if (pr.orient !== 1 && (fmt !== "jpeg" || plan.fit !== "stretch")) throw tooLarge("this rotated photo is too large to be turned upright at this size; choose a smaller size", { reason: "orient", limit: lim.hold });
-    var q0 = Math.min(100, Math.max(1, Math.round(a.quality || 85))), want = a.maxBytes > 0 && fmt === "jpeg", tries = 0, lo = a.minQuality || 5, hi = Math.min(98, a.quality ? Math.round(a.quality) : 95), best = null, bestQ = 0, planned = want ? 7 : 1;
+    var q0 = Math.min(100, Math.max(1, Math.round(a.quality || 85))), want = a.maxBytes > 0 && fmt === "jpeg", tries = 0, lo = a.minQuality || 5, hi = Math.min(98, a.quality ? Math.round(a.quality) : 95), best = null, bestQ = 0, planned = want ? 5 : 1;
     async function once(q, cap) {
       var src = await openSource(file, pr, rwS, rhS, lim, C, cache), ch = src.ch, flat = ch === 4 && fmt === "jpeg", outCh = flat ? 3 : ch, parts = [], total = 0, coder = null, enc = null, rowsOut = 0;
       try {
-        if (fmt === "jpeg") coder = new I.JpegCoder(outW, outH, outCh === 4 ? 3 : outCh, { sub: subOf(a, q), stream: { quality: q, icc: a.keepIcc === false ? null : src.icc, orient: pr.orient, chunk: 1 << 18, onData: function (c) { parts.push(c); total += c.length; if (cap && total > cap) throw ABORT; } } });
+        if (fmt === "jpeg") coder = new I.JpegCoder(outW, outH, outCh === 4 ? 3 : outCh, { sub: subOf(a, q), stream: { quality: q, icc: a.keepIcc === false ? null : src.icc, orient: pr.orient, chunk: cap ? Math.max(4096, Math.min(1 << 18, cap >> 3)) : 1 << 18, onData: function (c) { parts.push(c); total += c.length; if (cap && total > cap) throw ABORT; } } });
         else enc = new I.png.Encoder(outW, outH, outCh, { icc: a.keepIcc === false ? null : src.icc });
         var oc = outCh, ol = outW * oc, batch = new Uint8Array(ol * 16), bn = 0, pend = Promise.resolve();
         async function flush() { if (!bn) return; if (coder) coder.feed(batch, bn); else await enc.push(batch, bn); bn = 0; }
@@ -301,22 +301,20 @@
         await flush();
         if (coder) coder.finish(); else { var fin = await enc.finish(); parts = fin.parts; total = fin.size; }
         return { parts: parts, size: total };
-      } catch (e) { if (e === ABORT) return { over: true }; throw e; } finally { src.close(); }
+      } catch (e) { if (e === ABORT) return { over: true, est: Math.max(Math.round(cap * 1.02), Math.round(total * outH / Math.max(1, rowsOut))) }; throw e; } finally { src.close(); }
     }
     var res;
     if (!want) { res = await once(q0, 0); tries = 1; best = res; bestQ = q0; }
     else {
-      /* quality search: the largest quality whose result fits; the first tries are the ends, then halving */
-      res = await once(hi, a.maxBytes); tries++;
-      if (!res.over) { best = res; bestQ = hi; }
-      else {
-        res = await once(lo, a.maxBytes); tries++;
-        if (res.over) { best = null; bestQ = lo; }
-        else {
-          best = res; bestQ = lo; var L = lo, H = hi, mid;
-          while (H - L > 1 && tries < 9) { mid = (L + H) >> 1; res = await once(mid, a.maxBytes); tries++; if (res.over) H = mid; else { L = mid; best = res; bestQ = mid; } }
-        }
+      /* quality search: the highest quality whose result fits (within 3% of the wanted size is close enough). The first try is the top quality; each try that is too big stops
+         early and gives an estimate of its full size, and I.QualitySearch turns the sizes known so far into the next quality to try (about 4 tries in all). */
+      var srch = new I.QualitySearch(a.maxBytes, lo, hi, 0.03), q = srch.next();
+      while (q !== null && tries < 14) {
+        res = await once(q, a.maxBytes); tries++;
+        if (!res.over) { srch.record(q, res.size); best = res; bestQ = q; } else srch.record(q, res.est);
+        q = srch.next();
       }
+      if (!best && (!srch.over || srch.over.q > lo)) { res = await once(lo, a.maxBytes); tries++; if (!res.over) { best = res; bestQ = lo; } }
       if (!best) { best = await once(lo, 0); tries++; bestQ = lo; best.nofit = true; }
     }
     return { blob: new Blob(best.parts, { type: OUT[fmt] }), w: outW, h: outH, size: best.size, quality: fmt === "jpeg" ? bestQ : 100, tries: tries, fits: !best.nofit, streamed: true };
