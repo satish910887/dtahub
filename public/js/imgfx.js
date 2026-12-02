@@ -1,4 +1,4 @@
-/* DTAfx - original pixel engine for the DTAhub image editor (no third-party code).
+/* DTAfx - original pixel engine for the DTAhub image editor (no third-party code). Runs on the page and in the image worker.
    DTAfx.process(imageData, params) edits pixels in place. All amounts are -100..100 or 0..100. */
 (function () {
   "use strict";
@@ -239,5 +239,5 @@
     noir: { co: 32, vg: 32, gn: 12, _gr: 1 },
     sepia: { _se: 1, vg: 18 }
   };
-  window.DTAfx = { process: process, autoLevels: autoLevels, PRESETS: PRESETS, lut: lut, isId: isId, cutout: cutout };
+  (typeof window !== "undefined" ? window : self).DTAfx = { process: process, autoLevels: autoLevels, PRESETS: PRESETS, lut: lut, isId: isId, cutout: cutout };
 })();

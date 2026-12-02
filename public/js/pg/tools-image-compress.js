@@ -1,52 +1,51 @@
-var items=[],tm=null,busy=0;
-function enc(im,type,q,mx){
- var w=im.naturalWidth,h=im.naturalHeight,m=Math.max(w,h);
- if(mx>0&&m>mx){var k=mx/m;w=Math.max(1,Math.round(w*k));h=Math.max(1,Math.round(h*k))}
- return renderImg(im,w,h,type,q);
+var items=[],tm=null,busy=0,cur=null,ui=null;
+/* the picture is read, shrunk and written by the image engine in a background worker (dta-img-job.js), so a 100 megapixel photo needs no more memory than a small one */
+function opts(){
+ var type=$("fmt").value,byT=$("mt").classList.contains("on"),mx=+$("mx").value||0,kb=+$("tk").value||100,a={maxSide:mx>0?mx:0,format:type==="image/webp"?"webp":"jpeg",bg:"#ffffff"};
+ if(byT){a.maxBytes=Math.round(kb*1024);a.quality=95;a.minQuality=5}else a.quality=+$("q").value;
+ return a;
 }
-async function fit(im,type,kb,mx){
- var lo=.05,hi=.95,best=null,b;
- b=await enc(im,type,hi,mx);if(b&&b.size<=kb*1024)return b;
- for(var i=0;i<7;i++){var mid=(lo+hi)/2;b=await enc(im,type,mid,mx);if(!b)return null;
-  if(b.size<=kb*1024){best=b;lo=mid}else hi=mid}
- return best||await enc(im,type,.05,mx);
-}
-function load(f){return DTAcore.files.loadImage(f)}
+function heavy(){return items.some(function(i){return i.f.size>6e6})}
+function stopUi(){if(ui){ui.end();ui=null}}
 async function run(){
- if(!items.length)return;var my=++busy,type=$("fmt").value,byT=$("mt").classList.contains("on"),mx=+$("mx").value||0,kb=+$("tk").value||100;
+ if(!items.length)return;var my=++busy,a=opts(),n=items.length,k=0;
+ if(cur){cur.cancel();cur=null}stopUi();
  $("qv").textContent=$("q").value;$("err").hidden=true;
- var cached=0;
+ ui=DTAimgJob.progress($("err"),function(){busy++;if(cur)cur.cancel();stopUi();$("err").hidden=false;$("err").textContent=DTAimgJob.explain({name:"Cancelled"})},700);
+ function onP(f){if(my!==busy)return;if(ui)ui.update((k+f)/n)}
  for(var it of items){
-  if(!it.im&&!it.bad){var r=await load(it.f);if(my!==busy)return;if(r.im)it.im=r.im;else it.bad=true}
-  if(!it.im)continue;
-  it.out=byT?await fit(it.im,type,kb,mx):await enc(it.im,type,+$("q").value/100,mx);
-  if(my!==busy)return;
-  cached+=it.im.naturalWidth*it.im.naturalHeight;
-  if(items.length>1&&cached>6e7)it.im=null}
- show();
+  it.err=null;it.bad=false;
+  try{cur=DTAimgJob.process(it.f,a,{onProgress:onP});var r=await cur;if(my!==busy)return;it.out=r.blob;it.res=r}
+  catch(e){if(my!==busy||(e&&e.name==="Cancelled"))return;it.out=null;it.bad=true;it.err=DTAimgJob.explain(e,"Could not open this image.","यह इमेज नहीं खुल सकी।")}
+  k++;
+ }
+ cur=null;stopUi();show();
 }
 function show(){
  var ok=items.filter(function(i){return i.out}),bad=items.filter(function(i){return i.bad}).length;
- if(!ok.length){$("err").hidden=false;$("err").textContent=L("Could not open this image.","यह इमेज नहीं खुल सकी।");return}
+ if(!ok.length){$("err").hidden=false;$("err").textContent=(items[0]&&items[0].err)||L("Could not open this image.","यह इमेज नहीं खुल सकी।");$("res").hidden=true;return}
  var so=0,sn=0;ok.forEach(function(i){so+=i.f.size;sn+=i.out.size});
  var sv=(1-sn/so)*100;
  $("so").textContent=sizeOf(so);$("sn").textContent=sizeOf(sn);
  $("sv").textContent=sv>0?sv.toFixed(1)+" %":L("Already small. Try lower quality.","पहले से छोटी है। क्वालिटी कम करके देखें।");
  $("list").innerHTML="";
- ok.forEach(function(i){var d=document.createElement("div"),a=document.createElement("span"),b=document.createElement("b");a.textContent=i.f.name;b.textContent=sizeOf(i.f.size)+" → "+sizeOf(i.out.size);d.append(a,b);$("list").append(d)});
- if(bad){$("err").hidden=false;$("err").textContent=bad+L(" file(s) could not be opened."," फाइल नहीं खुल सकीं।")}
- var one=ok.length===1;$("cmpw").hidden=!one;$("list").hidden=one;$("dz").hidden=one;
- if(one){if(items.u)URL.revokeObjectURL(items.u);items.u=URL.createObjectURL(ok[0].out);$("pv").src=items.u}
+ ok.forEach(function(i){var d=document.createElement("div"),a=document.createElement("span"),b=document.createElement("b");a.textContent=i.f.name;b.textContent=sizeOf(i.f.size)+" → "+sizeOf(i.out.size)+(i.res&&i.res.fits===false?" ⚠":"");d.append(a,b);$("list").append(d)});
+ var warn=ok.some(function(i){return i.res&&i.res.fits===false});
+ if(bad||warn){$("err").hidden=false;$("err").textContent=(bad?bad+L(" file(s) could not be opened."," फाइल नहीं खुल सकीं।")+" ":"")+(warn?L("⚠ Some pictures could not be made as small as the target; they are at the lowest quality.","⚠ कुछ फोटो टारगेट जितनी छोटी नहीं हो सकीं; वे सबसे कम क्वालिटी पर हैं।"):"")}
+ else $("err").hidden=true;
+ var one=ok.length===1,big=one&&ok[0].res&&ok[0].res.w*ok[0].res.h>40e6;$("cmpw").hidden=!one||big;$("list").hidden=one;$("dz").hidden=one;
+ if(one&&!big){if(items.u)URL.revokeObjectURL(items.u);items.u=URL.createObjectURL(ok[0].out);$("pv").src=items.u}
  $("dl").textContent=one?L("Download","डाउनलोड करें"):L("Download first","पहली डाउनलोड करें");$("dl").hidden=!one;
  $("res").hidden=false;
 }
+function later(ms){clearTimeout(tm);tm=setTimeout(run,heavy()?Math.max(ms,700):ms)}
 $("f").addEventListener("change",async function(){
  var fs=[].slice.call($("f").files);if(!fs.length)return;
  $("dt").textContent=fs.length>1?fs.length+L(" photos selected"," फोटो चुनी गईं"):fs[0].name;
  items=fs.map(function(f){return{f:f}});$("ctl").hidden=false;run();
 });
-$("q").addEventListener("input",function(){$("qv").textContent=$("q").value;clearTimeout(tm);tm=setTimeout(run,200)});
-["fmt","mx","tk"].forEach(function(i){$(i).addEventListener("input",function(){clearTimeout(tm);tm=setTimeout(run,300)})});
+$("q").addEventListener("input",function(){$("qv").textContent=$("q").value;later(200)});
+["fmt","mx","tk"].forEach(function(i){$(i).addEventListener("input",function(){later(300)})});
 function mode(t){$("mt").classList.toggle("on",t);$("mq").classList.toggle("on",!t);$("bt").hidden=!t;$("bq").hidden=t;run()}
 $("mq").onclick=function(){mode(false)};$("mt").onclick=function(){mode(true)};
 function nm(i){return baseName(i.f)+"-compressed."+extOf(i.out.type)}

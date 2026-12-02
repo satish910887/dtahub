@@ -126,6 +126,7 @@ function descFor(t) {
 }
 const PRIV = {
   file: ["Your files are processed on your device and never uploaded. Limits: 30 MB per image, 50 MB per PDF.", "आपकी फाइलें आपके डिवाइस पर प्रोसेस होती हैं, अपलोड नहीं होतीं। सीमा: हर इमेज 30 MB, हर PDF 50 MB।"],
+  fileBig: ["Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone).", "आपकी फाइलें आपके डिवाइस पर प्रोसेस होती हैं, अपलोड नहीं होतीं। बड़ी फाइलें छोटे हिस्सों में चलती हैं, इसलिए सीमा आपके डिवाइस की मेमोरी पर निर्भर है (कंप्यूटर पर लगभग 400 MB तक की फोटो और 2 GB तक की PDF, पुराने फोन पर कम)।"],
   text: ["Your text stays in your browser. Nothing is stored or sent anywhere.", "आपका टेक्स्ट आपके ब्राउज़र में ही रहता है। कुछ भी सेव या कहीं भेजा नहीं जाता।"],
   builder: ["Your details are saved only on this device while you type. Nothing is uploaded. Use Export to keep a backup file.", "आपकी जानकारी टाइप करते समय सिर्फ इसी डिवाइस पर सेव होती है। कुछ भी अपलोड नहीं होता। बैकअप के लिए Export इस्तेमाल करें।"],
   doc: ["Your details are saved only on this device while you type. Nothing is uploaded.", "आपकी जानकारी टाइप करते समय सिर्फ इसी डिवाइस पर सेव होती है। कुछ भी अपलोड नहीं होता।"],
@@ -140,7 +141,7 @@ function toolActions(t) {
 </div>`;
 }
 function toolExtra(t) {
-  const steps = D.KINDS[t.kind], p = PRIV[t.kind];
+  const steps = D.KINDS[t.kind], p = t.big ? PRIV.fileBig : PRIV[t.kind];
   const rel = (t.related || []).map(D.tool).filter(Boolean).map((r) => D.cardHTML(r)).join("");
   const sib = D.TOOLS.filter((x) => x.cat === t.cat), ix = sib.findIndex((x) => x.id === t.id), pv = sib[ix - 1], nx = sib[ix + 1];
   const pn = pv || nx ? `<nav class="pn" aria-label="${"More in this category"}">${pv ? `<a rel="prev" href="${D.toolUrl(pv)}"><small>${bi("Previous tool", "पिछला टूल")}</small><b>${bi(pv.en, pv.hi)}</b></a>` : "<span></span>"}${nx ? `<a rel="next" href="${D.toolUrl(nx)}"><small>${bi("Next tool", "अगला टूल")}</small><b>${bi(nx.en, nx.hi)}</b></a>` : "<span></span>"}</nav>` : "";

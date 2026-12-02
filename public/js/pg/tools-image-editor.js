@@ -1,4 +1,4 @@
-var PI=Math.PI,im=null,file=null,S=null,hist=[],hp=-1,base=null,bk="",cmp=false,pc=null,pk="",tool="";
+var PI=Math.PI,im=null,file=null,job=null,S=null,hist=[],hp=-1,base=null,bk="",cmp=false,pc=null,pk="",tool="";
 function fresh(){return{rot:0,fx:1,fy:1,ang:0,crop:{x:0,y:0,w:1,h:1},ratio:0,gr:0,se:0,iv:0,flt:"none",
  v:{ex:0,br:0,co:0,hl:0,sh:0,sa:0,vi:0,tp:0,ti:0,cl:0,bl:0,sp:0,pz:0,vg:0,gn:0,lo:0,hi:255},
  t:{t:"",sz:8,op:90,co:"#ffffff",pos:"br",ol:1,fo:"sans"},ann:[],
@@ -63,7 +63,7 @@ function transformed(max){
  var x=c.getContext("2d"),a=S.ang*PI/180,sc=1;
  if(a){var aa=Math.abs(a);sc=Math.cos(aa)+Math.sin(aa)*Math.max(cw/ch,ch/cw)}
  x.imageSmoothingQuality="high";x.translate(cw/2,ch/2);x.rotate(a);x.scale(sc,sc);x.rotate(S.rot*PI/180);x.scale(S.fx,S.fy);
- x.drawImage(im,-w/2,-h/2,w,h);return c;
+ x.drawImage(im.el,-w/2,-h/2,w,h);return c;
 }
 function fitRatio(){
  var r=S.ratio,c=S.crop,W=base.width,H=base.height,cx=c.x+c.w/2,cy=c.y+c.h/2,w=c.w,h=w*W/(r*H);
@@ -194,34 +194,56 @@ $("tx").addEventListener("input",function(){S.t.t=$("tx").value;schedule()});$("
 $("tco").addEventListener("input",function(){S.t.co=$("tco").value;schedule()});$("tco").addEventListener("change",commit);
 $("tpos").onchange=function(){S.t.pos=$("tpos").value;schedule();commit()};
 $("tol").onchange=function(){S.t.ol=$("tol").checked?1:0;schedule();commit()};
-pickImage($("f"),function(i,f){
- $("err").hidden=true;$("ok").hidden=true;
- if(!i){$("ctl").hidden=true;$("err").hidden=false;$("err").textContent=L("This file could not be read as an image.","यह फाइल इमेज की तरह नहीं खुली।");return}
- im=i;file=f;S=fresh();bk="";hist=[];hp=-1;$("ctl").hidden=false;$("dt").textContent=f.name;
- $("info").textContent=i.naturalWidth+" × "+i.naturalHeight+" px • "+sizeOf(f.size);
- render();syncUI();commit();
+/* The picture is opened by the image engine in a background worker: a big photo is read straight down to a working copy that this device can edit
+   (the JPEG decoder shrinks while it reads, so the full-size picture is never held in memory), and it comes back already upright. */
+function showInfo(r,f){
+ var s=r.ow+" × "+r.oh+" px • "+sizeOf(f.size);
+ if(r.w<r.ow)s+=" — "+L("big photo: editing and saving at "+r.w+" × "+r.h+" px (the most this device can edit)","बड़ी फोटो: "+r.w+" × "+r.h+" px पर एडिट और सेव होगी (इस डिवाइस की सीमा)");
+ $("info").textContent=s;
+}
+$("f").addEventListener("change",async function(){
+ var f=this.files[0];if(!f)return;
+ $("err").hidden=true;$("ok").hidden=true;if(job){job.cancel();job=null}
+ var u=DTAimgJob.progress($("err"),function(){if(job)job.cancel()},500),r=null,bad=null;
+ try{job=DTAimgJob.load(f,{},{onProgress:function(p){u.update(p)}});r=await job}catch(x){bad=x}
+ job=null;u.end();
+ if(bad){if(bad.name==="Cancelled")return;$("ctl").hidden=true;$("err").hidden=false;$("err").textContent=DTAimgJob.explain(bad,"This file could not be read as an image.","यह फाइल इमेज की तरह नहीं खुली।");return}
+ var c=DTAimgJob.toCanvas(r);
+ im={naturalWidth:c.width,naturalHeight:c.height,el:c};file=f;S=fresh();bk="";hist=[];hp=-1;$("ctl").hidden=false;$("dt").textContent=f.name;
+ showInfo(r,f);$("fm").value=r.type==="jpeg"?"image/jpeg":r.type==="webp"?"image/webp":"image/png";render();syncUI();commit();
 });
-async function exportBlob(fm,q){
- var t=transformed(0),c=S.crop,W=t.width,H=t.height;
- if(S.rb.on){var tx=t.getContext("2d"),ti=tx.getImageData(0,0,W,H);DTAfx.cutout(ti,S.rb);tx.putImageData(ti,0,0)}
+/* the pixel effects run in the image worker, so a big export does not freeze the page and can be cancelled */
+async function fxPass(cv,o,onP){
+ var w=cv.width,h=cv.height,buf=DTAimgJob.pixelsOf(cv);
+ job=DTAimgJob.run("fx",{rgba:buf,w:w,h:h,params:o.params||null,cutout:o.cutout||null},{transfer:[buf],onProgress:onP});
+ var r=await job;job=null;
+ cv.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(r.rgba),w,h),0,0);
+}
+async function exportBlob(fm,q,onP){
+ var t=transformed(0),c=S.crop,W=t.width,H=t.height,P=function(a,b){return onP?function(f){onP(a+f*(b-a))}:null};
+ if(S.rb.on)await fxPass(t,{cutout:S.rb},P(0,.25));
  var sx=Math.round(c.x*W),sy=Math.round(c.y*H),sw=Math.max(1,Math.min(W-sx,Math.round(c.w*W))),sh=Math.max(1,Math.min(H-sy,Math.round(c.h*H)));
  var mx=+$("mx").value||0,k=mx>0?Math.min(1,mx/Math.max(sw,sh)):1,dw=Math.max(1,Math.round(sw*k)),dh=Math.max(1,Math.round(sh*k));
  var o=document.createElement("canvas");o.width=dw;o.height=dh;var x=o.getContext("2d");x.imageSmoothingQuality="high";
  if(fm==="image/jpeg"){x.fillStyle="#fff";x.fillRect(0,0,dw,dh)}
  x.drawImage(t,sx,sy,sw,sh,0,0,dw,dh);
- var id=x.getImageData(0,0,dw,dh);DTAfx.process(id,params({x:sx/W,y:sy/H,w:sw/W,h:sh/H,W:W,H:H}));x.putImageData(id,0,0);
+ t.width=t.height=1;
+ await fxPass(o,{params:params({x:sx/W,y:sy/H,w:sw/W,h:sh/H,W:W,H:H})},P(.25,.9));
+ if(onP)onP(.92);
  if(S.ann.length){x.save();x.translate(-sx*dw/sw,-sy*dh/sh);x.scale(dw/sw,dh/sh);drawAnn(x,W,H);x.restore()}
  drawText(x,dw,dh,0,0,dw,dh);
  drawFrame(x,0,0,dw,dh,fm==="image/jpeg");
  var b=await new Promise(function(r){o.toBlob(r,fm,q)});if(!b)throw 0;return{b:b,w:dw,h:dh};
 }
 $("go").onclick=async function(){
- if(!im)return;var e=$("err");e.hidden=true;$("ok").hidden=true;
+ if(!im)return;var e=$("err"),b=$("go");e.hidden=true;$("ok").hidden=true;b.disabled=true;
+ var u=DTAimgJob.progress(e,function(){if(job)job.cancel()},600);
  try{
-  var fm=$("fm").value,r=await exportBlob(fm,+$("qq").value/100);
+  var fm=$("fm").value,r=await exportBlob(fm,+$("qq").value/100,function(f){u.update(f)});
   saveBlob(r.b,baseName(file)+"-edited."+extOf(fm));
   $("ok").hidden=false;$("ok").textContent=L("Done ✓ ","हो गया ✓ ")+r.w+" × "+r.h+" • "+sizeOf(r.b.size);
- }catch(x){e.hidden=false;e.textContent=L("Could not save. The image may be too large for this device.","सेव नहीं हो पाई। इमेज इस डिवाइस के लिए बहुत बड़ी हो सकती है।")}
+ }catch(x){e.hidden=false;e.textContent=DTAimgJob.explain(x,"Could not save. The image may be too large for this device.","सेव नहीं हो पाई। इमेज इस डिवाइस के लिए बहुत बड़ी हो सकती है।")}
+ finally{u.end();job=null;b.disabled=false}
 };
 if(navigator.clipboard&&window.ClipboardItem){$("cp").hidden=false;$("cp").onclick=async function(){
  if(!im)return;var e=$("err");e.hidden=true;$("ok").hidden=true;

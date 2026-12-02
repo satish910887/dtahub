@@ -64,7 +64,7 @@
  <button class="btn" type="button" data-reset><span data-en="Reset" data-hi="रीसेट">Reset</span></button>
 </div><!--/DTA:ACTIONS-->
 <div class="panel">
- <label class="drop"><input id="f" type="file" accept="image/*"><span id="dt" data-en="Tap to choose a photo or signature" data-hi="फोटो या सिग्नेचर चुनने के लिए टैप करें">Tap to choose a photo or signature</span></label>
+ <label class="drop"><input id="f" type="file" accept="image/*" data-max-mb="400"><span id="dt" data-en="Tap to choose a photo or signature" data-hi="फोटो या सिग्नेचर चुनने के लिए टैप करें">Tap to choose a photo or signature</span></label>
  <div id="ctl" hidden>
   <p class="hint" id="orig"></p>
   <label for="ps" data-en="Starting preset (typical sizes)" data-hi="शुरुआती प्रीसेट (आम साइज़)">Starting preset (typical sizes)</label>
@@ -101,7 +101,7 @@
  <img id="pv" class="pimg" alt="">
  <div class="seg" style="justify-content:center"><button class="btn gold" id="dl" type="button" data-en="Download JPG" data-hi="JPG डाउनलोड करें">Download JPG</button></div>
 </div>
-<!--DTA:EXTRA--><aside class="privacy-note"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.200 2.800 7.500 7 9.500 4.200-2 7-5.300 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.500 10"/></svg><p data-en="Your files are processed on your device and never uploaded. Limits: 30 MB per image, 50 MB per PDF." data-hi="आपकी फाइलें आपके डिवाइस पर प्रोसेस होती हैं, अपलोड नहीं होतीं। सीमा: हर इमेज 30 MB, हर PDF 50 MB।">Your files are processed on your device and never uploaded. Limits: 30 MB per image, 50 MB per PDF.</p></aside>
+<!--DTA:EXTRA--><aside class="privacy-note"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.200 2.800 7.500 7 9.500 4.200-2 7-5.300 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.500 10"/></svg><p data-en="Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone)." data-hi="आपकी फाइलें आपके डिवाइस पर प्रोसेस होती हैं, अपलोड नहीं होतीं। बड़ी फाइलें छोटे हिस्सों में चलती हैं, इसलिए सीमा आपके डिवाइस की मेमोरी पर निर्भर है (कंप्यूटर पर लगभग 400 MB तक की फोटो और 2 GB तक की PDF, पुराने फोन पर कम)।">Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone).</p></aside>
 <section class="seo-about">
  <h2 data-en="About Exam Photo &amp; Signature Resizer" data-hi="एग्ज़ाम फोटो और सिग्नेचर रीसाइज़र के बारे में">About Exam Photo &amp; Signature Resizer</h2>
  <p data-en="Exam Photo and Signature Resizer makes a photo or signature match the exact pixel size and KB range that an online form asks for, such as 200 by 230 pixels and 20 to 50 KB. Pick a starting preset or enter your own width, height and size limits in pixels, centimetres or millimetres. The tool finds the best JPG quality that fits, can clean up a signature photographed on paper, and shows a clear pass or fail for the size. Everything runs on your phone or computer, so your face and signature are never uploaded." data-hi="एग्ज़ाम फोटो और सिग्नेचर रीसाइज़र आपकी फोटो या सिग्नेचर को ऑनलाइन फॉर्म में माँगे गए सटीक पिक्सेल साइज़ और KB रेंज में बदलता है, जैसे 200×230 पिक्सेल और 20 से 50 KB। शुरुआत के लिए प्रीसेट चुनें या पिक्सेल, सेंटीमीटर या मिलीमीटर में अपनी चौड़ाई, ऊंचाई और साइज़ सीमा डालें। टूल सही बैठने वाली सबसे अच्छी JPG क्वालिटी खुद ढूंढता है, कागज़ पर खींची सिग्नेचर को साफ कर सकता है, और साइज़ ठीक है या नहीं यह साफ दिखाता है। सब कुछ आपके फोन या कंप्यूटर पर चलता है, इसलिए आपका चेहरा और सिग्नेचर कभी अपलोड नहीं होते।">Exam Photo and Signature Resizer makes a photo or signature match the exact pixel size and KB range that an online form asks for, such as 200 by 230 pixels and 20 to 50 KB. Pick a starting preset or enter your own width, height and size limits in pixels, centimetres or millimetres. The tool finds the best JPG quality that fits, can clean up a signature photographed on paper, and shows a clear pass or fail for the size. Everything runs on your phone or computer, so your face and signature are never uploaded.</p>
@@ -124,6 +124,7 @@
 <script defer src="/js/tool.js"></script>
 <script defer src="/js/img.js"></script>
 <script defer src="/js/zip.js"></script>
+<script defer src="/js/dta-img-job.js"></script>
 <script type="module" src="/js/pg/tools-exam-photo.js"></script>
 </body>
 </html>

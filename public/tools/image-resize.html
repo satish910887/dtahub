@@ -64,7 +64,7 @@
  <button class="btn" type="button" data-reset><span data-en="Reset" data-hi="रीसेट">Reset</span></button>
 </div><!--/DTA:ACTIONS-->
 <div class="panel">
- <label class="drop"><input id="f" type="file" accept="image/*" multiple><span id="dt" data-en="Tap to choose photos (one or many)" data-hi="फोटो चुनने के लिए टैप करें (एक या कई)">Tap to choose photos (one or many)</span></label>
+ <label class="drop"><input id="f" type="file" accept="image/*" data-max-mb="400" multiple><span id="dt" data-en="Tap to choose photos (one or many)" data-hi="फोटो चुनने के लिए टैप करें (एक या कई)">Tap to choose photos (one or many)</span></label>
  <div id="ctl" hidden>
   <p class="hint" id="orig"></p>
   <label for="ps" data-en="Preset size" data-hi="प्रीसेट साइज़">Preset size</label>
@@ -100,7 +100,7 @@
  <div class="seg" style="justify-content:center"><button class="btn gold" id="dl" data-en="Download" data-hi="डाउनलोड करें">Download</button><button class="btn" id="dz" hidden data-en="Download all (ZIP)" data-hi="सब डाउनलोड करें (ZIP)">Download all (ZIP)</button></div>
 </div>
 <style>.flist{display:grid;gap:6px;margin:10px 0}.flist div{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:.9rem}.flist span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flist b{white-space:nowrap}#bg{height:44px;padding:2px}</style>
-<!--DTA:EXTRA--><aside class="privacy-note"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.200 2.800 7.500 7 9.500 4.200-2 7-5.300 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.500 10"/></svg><p data-en="Your files are processed on your device and never uploaded. Limits: 30 MB per image, 50 MB per PDF." data-hi="आपकी फाइलें आपके डिवाइस पर प्रोसेस होती हैं, अपलोड नहीं होतीं। सीमा: हर इमेज 30 MB, हर PDF 50 MB।">Your files are processed on your device and never uploaded. Limits: 30 MB per image, 50 MB per PDF.</p></aside>
+<!--DTA:EXTRA--><aside class="privacy-note"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.200 2.800 7.500 7 9.500 4.200-2 7-5.300 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.500 10"/></svg><p data-en="Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone)." data-hi="आपकी फाइलें आपके डिवाइस पर प्रोसेस होती हैं, अपलोड नहीं होतीं। बड़ी फाइलें छोटे हिस्सों में चलती हैं, इसलिए सीमा आपके डिवाइस की मेमोरी पर निर्भर है (कंप्यूटर पर लगभग 400 MB तक की फोटो और 2 GB तक की PDF, पुराने फोन पर कम)।">Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone).</p></aside>
 <section class="seo-about">
  <h2 data-en="About Resize Image" data-hi="इमेज रीसाइज़ के बारे में">About Resize Image</h2>
  <p data-en="Resize Image changes the width and height of one or many photos by exact pixels, percentage, centimetres, millimetres or inches with a DPI setting. Pick presets for Instagram, YouTube, WhatsApp or passport photos, choose stretch, fit or fill with a background colour, set the JPG or WebP quality, and download a ZIP." data-hi="Resize Image एक या कई फोटो की चौड़ाई-ऊंचाई सटीक पिक्सेल, प्रतिशत, सेंटीमीटर, मिलीमीटर या इंच में DPI के साथ बदलता है। Instagram, YouTube, WhatsApp या पासपोर्ट फोटो के प्रीसेट चुनें, स्ट्रेच, फिट या फिल मोड और बैकग्राउंड रंग तय करें, JPG या WebP की क्वालिटी चुनें, और ZIP डाउनलोड करें।">Resize Image changes the width and height of one or many photos by exact pixels, percentage, centimetres, millimetres or inches with a DPI setting. Pick presets for Instagram, YouTube, WhatsApp or passport photos, choose stretch, fit or fill with a background colour, set the JPG or WebP quality, and download a ZIP.</p>
@@ -123,6 +123,7 @@
 <script defer src="/js/tool.js"></script>
 <script defer src="/js/img.js"></script>
 <script defer src="/js/zip.js"></script>
+<script defer src="/js/dta-img-job.js"></script>
 <script type="module" src="/js/pg/tools-image-resize.js"></script>
 </body>
 </html>

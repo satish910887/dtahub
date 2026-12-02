@@ -64,7 +64,7 @@
  <button class="btn" type="button" data-reset><span data-en="Reset" data-hi="रीसेट">Reset</span></button>
 </div><!--/DTA:ACTIONS-->
 <div class="panel">
- <label class="drop"><input id="f" type="file" accept="image/*" multiple><span id="dt" data-en="Tap to choose photos (one or many)" data-hi="फोटो चुनने के लिए टैप करें (एक या कई)">Tap to choose photos (one or many)</span></label>
+ <label class="drop"><input id="f" type="file" accept="image/*" data-max-mb="400" multiple><span id="dt" data-en="Tap to choose photos (one or many)" data-hi="फोटो चुनने के लिए टैप करें (एक या कई)">Tap to choose photos (one or many)</span></label>
  <div id="ctl" hidden>
   <div class="seg" role="group" aria-label="Mode"><button class="chip on" type="button" id="mq" data-en="By quality" data-hi="क्वालिटी से">By quality</button><button class="chip" type="button" id="mt" data-en="Target size" data-hi="टारगेट साइज़">Target size</button></div>
   <div id="bq"><label for="q"><span data-en="Quality" data-hi="क्वालिटी">Quality</span>: <b id="qv">70</b>%</label><input id="q" type="range" min="10" max="100" value="70"></div>
@@ -87,7 +87,7 @@
  <div class="seg" style="justify-content:center"><button class="btn gold" id="dl" data-en="Download" data-hi="डाउनलोड करें">Download</button><button class="btn" id="dz" hidden data-en="Download all (ZIP)" data-hi="सब डाउनलोड करें (ZIP)">Download all (ZIP)</button></div>
 </div>
 <style>.flist{display:grid;gap:6px;margin:10px 0}.flist div{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:.9rem}.flist span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flist b{white-space:nowrap}.cmpw{position:relative}.cmpw img{width:100%;max-height:60vh;object-fit:contain}.cmpw .cmpt{display:none}</style>
-<!--DTA:EXTRA--><aside class="privacy-note"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.200 2.800 7.500 7 9.500 4.200-2 7-5.300 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.500 10"/></svg><p data-en="Your files are processed on your device and never uploaded. Limits: 30 MB per image, 50 MB per PDF." data-hi="आपकी फाइलें आपके डिवाइस पर प्रोसेस होती हैं, अपलोड नहीं होतीं। सीमा: हर इमेज 30 MB, हर PDF 50 MB।">Your files are processed on your device and never uploaded. Limits: 30 MB per image, 50 MB per PDF.</p></aside>
+<!--DTA:EXTRA--><aside class="privacy-note"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.200 2.800 7.500 7 9.500 4.200-2 7-5.300 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.500 10"/></svg><p data-en="Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone)." data-hi="आपकी फाइलें आपके डिवाइस पर प्रोसेस होती हैं, अपलोड नहीं होतीं। बड़ी फाइलें छोटे हिस्सों में चलती हैं, इसलिए सीमा आपके डिवाइस की मेमोरी पर निर्भर है (कंप्यूटर पर लगभग 400 MB तक की फोटो और 2 GB तक की PDF, पुराने फोन पर कम)।">Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone).</p></aside>
 <section class="seo-about">
  <h2 data-en="About Compress Image" data-hi="इमेज छोटी करें के बारे में">About Compress Image</h2>
  <p data-en="Compress Image shrinks JPG, PNG and WebP photos right on your device. Set a quality, or set a target size in KB for forms that need 100 KB or 200 KB. Compress many photos at once, limit the longest side, compare the size change and download a ZIP." data-hi="Compress Image JPG, PNG और WebP फोटो को आपके डिवाइस पर ही छोटा करता है। क्वालिटी चुनें, या 100 KB या 200 KB वाले फॉर्म के लिए KB में टारगेट साइज़ तय करें। कई फोटो एक साथ कंप्रेस करें, सबसे लंबी साइड सीमित करें, साइज़ का फर्क देखें और ZIP डाउनलोड करें।">Compress Image shrinks JPG, PNG and WebP photos right on your device. Set a quality, or set a target size in KB for forms that need 100 KB or 200 KB. Compress many photos at once, limit the longest side, compare the size change and download a ZIP.</p>
@@ -110,6 +110,7 @@
 <script defer src="/js/tool.js"></script>
 <script defer src="/js/img.js"></script>
 <script defer src="/js/zip.js"></script>
+<script defer src="/js/dta-img-job.js"></script>
 <script type="module" src="/js/pg/tools-image-compress.js"></script>
 </body>
 </html>

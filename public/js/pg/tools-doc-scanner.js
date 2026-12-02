@@ -1,10 +1,12 @@
 var pages=[],cur=0,MAXS=2400,filt="clean",drag=-1;
 var cc=$("cc"),cx=cc.getContext("2d"),rc=$("rc"),rx=rc.getContext("2d");
 function msg(id,t){var e=$(id);e.hidden=!t;if(t)e.textContent=t}
-function loadFile(f){return new Promise(function(res){
- var u=URL.createObjectURL(f),im=new Image();
- im.onload=function(){URL.revokeObjectURL(u);var k=Math.min(1,MAXS/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c)};
- im.onerror=function(){URL.revokeObjectURL(u);res(null)};im.src=u})}
+var lastErr="";
+/* the engine reads the photo (any size) in a background worker and gives back a copy that is at most MAXS px on its long side, already upright */
+async function loadFile(f){
+ try{var r=await DTAimgJob.load(f,{maxSide:MAXS});return DTAimgJob.toCanvas(r)}
+ catch(e){lastErr=DTAimgJob.explain(e,"","");return null}
+}
 async function add(files){
  msg("err","");var bad=0;
  for(var i=0;i<files.length;i++){
@@ -12,7 +14,7 @@ async function add(files){
   var c=await loadFile(files[i]);if(!c){bad++;continue}
   var p={src:c,pts:autoCorners(c),rot:0,prev:null};pages.push(p);
  }
- if(bad)msg("err",L("Some files were not images.","कुछ फाइलें इमेज नहीं थीं।"));
+ if(bad)msg("err",lastErr||L("Some files were not images.","कुछ फाइलें इमेज नहीं थीं।"));
  if(pages.length){$("ctl").hidden=false;$("dt").textContent=pages.length+L(" page(s) ready"," पन्ने तैयार");cur=pages.length-1;show()}
 }
 $("f").addEventListener("change",function(){add(Array.prototype.slice.call(this.files));this.value=""});

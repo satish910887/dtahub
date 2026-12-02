@@ -1,4 +1,4 @@
-var im=null,file=null,out=null,unit="px",MAXD=4000;
+var dm=null,file=null,out=null,unit="px",MAXD=4000,job=null,ui=null;
 var PRESETS={
  p1:{w:200,h:230,u:"px",min:20,max:50,focus:"top"},
  p2:{w:413,h:531,u:"px",min:0,max:100,focus:"top"},
@@ -12,15 +12,18 @@ function toPx(v){return unit==="px"?v:v/F[unit]*dpi()}
 function fromPx(v){return unit==="px"?Math.round(v):+(v*F[unit]/dpi()).toFixed(2)}
 function showErr(m){$("err").hidden=!m;$("err").textContent=m||""}
 function toBlob(c,q){return new Promise(function(r){c.toBlob(r,"image/jpeg",q)})}
-function load(f){return DTAcore.files.loadImage(f)}
+/* size of a picture from its header (nothing is decoded); pictures the engine cannot read are measured by the browser */
+async function dims(f){
+ try{var p=await DTAimgJob.probe(f);if(p.ow>0)return[p.ow,p.oh]}catch(e){}
+ var r=await DTAcore.files.loadImage(f);return r.im?[r.im.naturalWidth||1000,r.im.naturalHeight||1000]:null;
+}
 $("f").addEventListener("change",async function(){
  var f=this.files[0];if(!f)return;
- if(f.size>50*1024*1024){showErr(L("File is too large (max 50 MB).","फाइल बहुत बड़ी है (अधिकतम 50 MB)।"));return}
  if(f.type&&f.type.indexOf("image/")!==0){showErr(L("Please choose an image file (JPG, PNG, WebP).","कृपया इमेज फाइल चुनें (JPG, PNG, WebP)।"));return}
- var i=await load(f);
+ var i=await dims(f);
  if(!i){showErr(L("Could not open this image. The file may be damaged or not an image.","यह इमेज नहीं खुल सकी। फाइल खराब हो सकती है या इमेज नहीं है।"));return}
- im=i;file=f;out=null;showErr("");$("ctl").hidden=false;$("res").hidden=true;$("dt").textContent=f.name;
- $("orig").textContent=L("Original: ","असली: ")+i.naturalWidth+" × "+i.naturalHeight+" px • "+sizeOf(f.size);
+ dm=i;file=f;out=null;showErr("");$("ctl").hidden=false;$("res").hidden=true;$("dt").textContent=f.name;
+ $("orig").textContent=L("Original: ","असली: ")+i[0]+" × "+i[1]+" px • "+sizeOf(f.size);
  if(!+$("w").value)applyPreset("p1");
 });
 function applyPreset(k){
@@ -41,15 +44,19 @@ function cleanUp(x,W,H){
  for(i=0;i<n;i++){l=a[i*4]*.299+a[i*4+1]*.587+a[i*4+2]*.114;var v=Math.max(0,Math.min(1,(l-lo)/(hi-lo)));v=Math.pow(v,1.6)*255;a[i*4]=a[i*4+1]=a[i*4+2]=v;a[i*4+3]=255}
  x.putImageData(d,0,0);
 }
-function draw(W,H,s){
- var c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d");
- x.fillStyle=$("bg").value;x.fillRect(0,0,W,H);x.imageSmoothingQuality="high";
- var iw=im.naturalWidth,ih=im.naturalHeight,fit=$("fit").value;
- if(fit==="stretch")x.drawImage(im,0,0,W,H);
- else{var k=fit==="cover"?Math.max(W/iw,H/ih):Math.min(W/iw,H/ih),dw=iw*k,dh=ih*k,dx=(W-dw)/2,dy=(fit==="cover"&&$("fo").value==="top")?0:(H-dh)/2;x.drawImage(im,dx,dy,dw,dh)}
- if($("cl").checked)cleanUp(x,W,H);
- if(s<1){var t=document.createElement("canvas");t.width=Math.max(8,Math.round(W*s));t.height=Math.max(8,Math.round(H*s));var y=t.getContext("2d");y.imageSmoothingQuality="high";y.drawImage(c,0,0,t.width,t.height);x.clearRect(0,0,W,H);x.imageSmoothingQuality="high";x.drawImage(t,0,0,W,H)}
+/* the engine reads and fits the photo (any size) in a background worker and hands back pixels of exactly the output size */
+async function base(W,H){
+ job=DTAimgJob.process(file,{w:W,h:H,fit:$("fit").value,bg:$("bg").value,focus:$("fo").value,raw:true},{onProgress:function(f){if(ui)ui.update(f)}});
+ var r=await job;job=null;
+ var c=document.createElement("canvas");c.width=r.w;c.height=r.h;var x=c.getContext("2d");
+ x.putImageData(new ImageData(new Uint8ClampedArray(r.rgba),r.w,r.h),0,0);
+ if($("cl").checked)cleanUp(x,r.w,r.h);
  return c;
+}
+function soften(c,s){
+ if(s>=1)return c;var W=c.width,H=c.height,t=document.createElement("canvas");t.width=Math.max(8,Math.round(W*s));t.height=Math.max(8,Math.round(H*s));
+ var y=t.getContext("2d");y.imageSmoothingQuality="high";y.drawImage(c,0,0,t.width,t.height);
+ var o=document.createElement("canvas");o.width=W;o.height=H;var x=o.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(t,0,0,W,H);return o;
 }
 /* add harmless JPEG comment bytes so the file reaches the minimum size without changing the picture */
 async function padTo(blob,target){
@@ -59,17 +66,19 @@ async function padTo(blob,target){
  parts.push(buf.subarray(2));return new Blob(parts,{type:"image/jpeg"});
 }
 $("go").onclick=async function(){
- if(!im){showErr(L("Please choose a photo first.","पहले फोटो चुनें।"));return}
+ if(!dm){showErr(L("Please choose a photo first.","पहले फोटो चुनें।"));return}
  var w=Math.round(toPx(+$("w").value)),h=Math.round(toPx(+$("h").value));
  if(!(w>=10&&h>=10)||w>MAXD||h>MAXD){showErr(L("Enter width and height so the size is between 10 and 4000 px.","चौड़ाई और ऊंचाई ऐसी डालें कि साइज़ 10 से 4000 px के बीच रहे।"));return}
  var mn=+$("mn").value||0,mx=+$("mx").value||0;
  if(mn<0||mx<0||(mx&&mn>mx)){showErr(L("Minimum size cannot be more than the maximum.","न्यूनतम साइज़ अधिकतम से ज़्यादा नहीं हो सकता।"));return}
  showErr("");var btn=$("go");btn.disabled=true;var old=btn.textContent;btn.textContent=L("Working...","हो रहा है...");
+ ui=DTAimgJob.progress($("err"),function(){if(job)job.cancel()},700);
  try{
   /* KB differs between portals (1000 or 1024 bytes), so stay safely inside both */
-  var maxB=mx?(mx*1000>=mn*1024?mx*1000:mx*1024):0,minB=mn?mn*1024:0,res=null,soft=[1,.85,.7,.55,.4,.3];
+  var maxB=mx?(mx*1000>=mn*1024?mx*1000:mx*1024):0,minB=mn?mn*1024:0,res=null,soft=[1,.85,.7,.55,.4,.3],bc=await base(w,h);
+  if(ui){ui.end();ui=null}
   for(var si=0;si<soft.length&&!res;si++){
-   var c=draw(w,h,soft[si]);
+   var c=soften(bc,soft[si]);
    if(!maxB){res={blob:await toBlob(c,.92),q:92,s:soft[si]};break}
    var lo=.05,hi=.98,best=null,b;
    b=await toBlob(c,lo);if(b.size>maxB)continue;best={blob:b,q:lo};
@@ -92,8 +101,8 @@ $("go").onclick=async function(){
   if(padded)notes.push(L("Harmless filler bytes were added so the file reaches the minimum size. The picture is unchanged.","न्यूनतम साइज़ तक पहुंचने के लिए फाइल में बेअसर अतिरिक्त बाइट जोड़े गए। तस्वीर वही है।"));
   $("note").textContent=notes.join(" ");$("note").hidden=!notes.length;
   $("res").hidden=false;$("res").scrollIntoView({block:"nearest",behavior:"smooth"});
- }catch(e){showErr(L("Something went wrong. Try a smaller photo.","कुछ गड़बड़ हुई। छोटी फोटो से कोशिश करें।"))}
- finally{btn.disabled=false;btn.textContent=old}
+ }catch(e){showErr(DTAimgJob.explain(e,"Something went wrong. Try a smaller photo.","कुछ गड़बड़ हुई। छोटी फोटो से कोशिश करें।"))}
+ finally{if(ui){ui.end();ui=null}job=null;btn.disabled=false;btn.textContent=old}
 };
 $("dl").onclick=function(){if(out)saveBlob(out.blob,baseName(file)+"-"+out.w+"x"+out.h+".jpg")};
-var rb=document.querySelector("[data-reset]");if(rb)rb.addEventListener("click",function(){im=null;file=null;out=null;$("ctl").hidden=true;$("res").hidden=true;$("f").value="";$("dt").textContent=L("Tap to choose a photo or signature","फोटो या सिग्नेचर चुनने के लिए टैप करें");showErr("")});
+var rb=document.querySelector("[data-reset]");if(rb)rb.addEventListener("click",function(){dm=null;file=null;out=null;$("ctl").hidden=true;$("res").hidden=true;$("f").value="";$("dt").textContent=L("Tap to choose a photo or signature","फोटो या सिग्नेचर चुनने के लिए टैप करें");showErr("")});
