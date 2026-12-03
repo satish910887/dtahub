@@ -235,7 +235,7 @@
   });
 
   /* ---------- drag & drop + file validation ---------- */
-  document.querySelectorAll(".drop").forEach(function (d) {
+  document.querySelectorAll(".drop,.hero-file").forEach(function (d) {
     var inp = d.querySelector('input[type="file"]'); if (!inp) return;
     ["dragenter", "dragover"].forEach(function (ev) { d.addEventListener(ev, function (e) { e.preventDefault(); d.classList.add("over"); }); });
     ["dragleave", "dragend"].forEach(function (ev) { d.addEventListener(ev, function () { d.classList.remove("over"); }); });
@@ -253,7 +253,7 @@
     var i = e.target; if (!i || i.type !== "file" || !i.files) return;
     var acc = (i.accept || "").toLowerCase(), img = acc.indexOf("image") > -1, pdf = acc.indexOf("pdf") > -1; if (!img && !pdf) return;
     for (var k = 0; k < i.files.length; k++) {
-      var f = i.files[k], okType = img ? (f.type.indexOf("image/") === 0 || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name)) : (f.type === "application/pdf" || /\.pdf$/i.test(f.name));
+      var f = i.files[k], isImg = f.type.indexOf("image/") === 0 || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name), isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name), okType = (img && isImg) || (pdf && isPdf);
       var cap = +i.getAttribute("data-max-mb"), max = (cap > 0 ? cap : pdf ? 50 : 30) * MB, bad = null; /* tools that read files in pieces (worker) raise the limit with data-max-mb */
       if (!okType) bad = L("Unsupported file: ", "यह फाइल सपोर्टेड नहीं है: ") + f.name;
       else if (f.size > max) bad = L("File is too large (max ", "फाइल बहुत बड़ी है (अधिकतम ") + (max / MB) + " MB): " + f.name;
@@ -261,6 +261,44 @@
       if (bad) { e.stopImmediatePropagation(); e.stopPropagation(); i.value = ""; toast(bad, "err"); return; }
     }
   }, true);
+
+  /* ---------- files passed between tools, pasted, or dropped anywhere on the page ---------- */
+  var hq = [], hl = 0;
+  function withHand(cb) { /* dta-hand.js is only fetched when it is needed */
+    if (window.DTAhand) return cb(window.DTAhand);
+    hq.push(cb); if (hl) return; hl = 1;
+    var sc = document.createElement("script"); sc.src = "/js/dta-hand.js";
+    sc.onload = function () { hq.splice(0).forEach(function (f) { f(window.DTAhand); }); };
+    sc.onerror = function () { hl = 0; hq.length = 0; };
+    document.head.appendChild(sc);
+  }
+  function takesFiles() { return !!(document.querySelector('.drop input[type="file"]') || document.getElementById("catGrid")); } /* a tool with a file box, or the home page */
+  function hasFiles(e) { var ty = e.dataTransfer && e.dataTransfer.types; return !!ty && Array.prototype.indexOf.call(ty, "Files") > -1; }
+  if (window.DTAcore && DTAcore.files) DTAcore.files.onSaved = function (blob, name) { /* after a download of a photo or PDF: offer to carry it to another tool */
+    if (/^\/tools\//.test(location.pathname) && (/\.(jpe?g|png|webp|avif|gif|bmp|pdf)$/i.test(name || "") || /^(image\/|application\/pdf)/.test(blob && blob.type || ""))) withHand(function (H) { H.offer(blob, name); });
+  };
+  function onReady(f) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", f); else f(); }
+  if (/[?&]from=hand\b/.test(location.search)) onReady(function () { withHand(function (H) { H.receive(); }); }); /* after every page script has attached its handlers */
+  document.addEventListener("paste", function (e) {
+    var t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    var fs = e.clipboardData && e.clipboardData.files; if (!fs || !fs.length || !takesFiles()) return;
+    e.preventDefault(); var list = Array.prototype.slice.call(fs); withHand(function (H) { H.route(list, "paste"); });
+  });
+  var dragDepth = 0;
+  function dndOff() { dragDepth = 0; document.documentElement.removeAttribute("data-dnd"); }
+  document.addEventListener("dragenter", function (e) { if (!hasFiles(e) || !takesFiles()) return; dragDepth++; document.documentElement.setAttribute("data-dnd", L("Drop your file anywhere on this page", "फाइल इस पेज पर कहीं भी छोड़ें")); });
+  document.addEventListener("dragleave", function (e) { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.documentElement.removeAttribute("data-dnd"); });
+  document.addEventListener("dragover", function (e) { if (hasFiles(e) && takesFiles()) e.preventDefault(); });
+  document.addEventListener("dragend", dndOff);
+  document.addEventListener("drop", function (e) {
+    dndOff(); if (!hasFiles(e) || !takesFiles()) return;
+    if (e.defaultPrevented) return; /* the file box itself already took it */
+    e.preventDefault(); var list = Array.prototype.slice.call(e.dataTransfer.files); withHand(function (H) { H.route(list, "drop"); });
+  });
+  document.addEventListener("change", function (e) { /* home page: "Have a file? Start here" */
+    var i = e.target; if (!i || i.type !== "file" || !i.closest || !i.closest(".hero-file") || !i.files || !i.files.length) return;
+    var list = Array.prototype.slice.call(i.files); i.value = ""; withHand(function (H) { H.chooser(list, { src: "home" }); });
+  });
 
   /* ---------- command palette ---------- */
   var pal, palIn, palList, items = [], sel = 0, lastFocus;

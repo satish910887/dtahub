@@ -20,6 +20,7 @@
   DOCS.forEach(rm);this.removeAttribute("data-sure");DTAapply();sync();toast(L("Documents deleted from this device","दस्तावेज़ इस डिवाइस से मिटा दिए"))};
  $("c-off").onclick=function(){
   var p=[];if(window.caches)p.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}));
+  p.push(new Promise(function(ok){try{var q=indexedDB.deleteDatabase("dta-hand");q.onsuccess=q.onerror=q.onblocked=function(){ok()}}catch(e){ok()}})); /* a file parked for another tool */
   if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));
   Promise.all(p).then(function(){sync();toast(L("Offline copy cleared. It rebuilds as you browse.","ऑफलाइन कॉपी साफ हुई। ब्राउज़ करते हुए फिर बन जाएगी।"))}).catch(function(){toast(L("Could not clear","साफ नहीं हो सका"),"err")});
  };

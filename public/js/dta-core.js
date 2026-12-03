@@ -172,6 +172,7 @@
       d.body.appendChild(a); a.click(); d.body.removeChild(a);
       setTimeout(function () { root.URL.revokeObjectURL(a.href); }, 4000);
       if (!quiet) C.ui.toast(C.i18n.L("Download started ✓", "डाउनलोड शुरू ✓") + " " + name);
+      if (typeof C.files.onSaved === "function") { try { C.files.onSaved(blob, name, quiet); } catch (e) { /* a helper must never break a download */ } }
     },
     saveText: function (text, name, type) { C.files.saveBlob(new root.Blob([text], { type: (type || "text/plain") + ";charset=utf-8" }), name); },
     readBuffer: function (f) { return f.arrayBuffer ? f.arrayBuffer() : new Promise(function (ok, no) { var r = new root.FileReader(); r.onload = function () { ok(r.result); }; r.onerror = no; r.readAsArrayBuffer(f); }); },

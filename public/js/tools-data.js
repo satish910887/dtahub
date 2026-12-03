@@ -359,6 +359,7 @@
   var STATIC_PAGES = {
     "/": { title: "DTAhub – Your Everyday Digital Toolkit | Free Online Tools", desc: "DTAhub is your everyday digital toolkit: free PDF, image, text, developer tools and calculators that run privately in your browser. No sign-up." },
     "/blog/": { title: "Guides and How-tos", desc: "Simple step-by-step guides for PDF, image and everyday online tools from DTAhub." },
+    "/share.html": { title: "Open a file", desc: "Choose what to do with a photo or PDF you shared to DTAhub. The file stays on your device and is never uploaded." },
     "/settings.html": { title: "Settings", desc: "Choose language, theme and animations, and clear the favourites and data DTAhub keeps on your device." },
     "/contact.html": { title: "Contact, Feedback and Tool Requests", desc: "Send feedback, report a problem or request a new free tool for DTAhub." },
     "/about.html": { title: "About DTAhub", desc: "DTAhub is a free, private toolkit of everyday tools in Hindi and English. Files stay on your device." },
@@ -456,6 +457,28 @@
     "password": "strong password generator random password passphrase secure pin pasword paswrd सुरक्षित पासवर्ड"
   };
   api.KW = KW;
+  /* Tools that can open a file handed over from another tool, the home page or the Android share menu.
+     "img"/"pdf" is the kind of file, a trailing + means several files at once. Order = how useful it usually is.
+     scripts/hand-test.mjs checks this against each tool page's main file box. */
+  api.TAKES = {
+    "image-compress": "img+", "exam-photo": "img", "image-resize": "img+", "image-editor": "img", "image-convert": "img+", "image-to-pdf": "img+", "doc-scanner": "img+",
+    "pdf-organize": "pdf", "pdf-fill": "pdf", "pdf-split": "pdf", "pdf-to-image": "pdf", "pdf-merge": "pdf+"
+  };
+  /* one line saying what the tool does with that file */
+  api.HINT = {
+    "image-compress": ["Make it smaller (KB or MB)", "साइज़ छोटा करें (KB या MB)"], "exam-photo": ["Exact pixels and KB for a form", "फॉर्म के लिए सही पिक्सेल और KB"],
+    "image-resize": ["Change width and height", "चौड़ाई और ऊंचाई बदलें"], "image-editor": ["Crop, rotate, adjust colours", "क्रॉप, रोटेट, रंग ठीक करें"],
+    "image-convert": ["Change to JPG, PNG or WebP", "JPG, PNG या WebP में बदलें"], "image-to-pdf": ["Put it in a PDF", "PDF में डालें"],
+    "doc-scanner": ["Clean scan of a paper", "कागज़ की साफ़ स्कैन"], "pdf-organize": ["Reorder, rotate or delete pages", "पेज आगे-पीछे, घुमाएं या हटाएं"],
+    "pdf-fill": ["Fill, sign or mark it up", "भरें, साइन करें या मार्क करें"], "pdf-split": ["Split into parts", "हिस्सों में बांटें"],
+    "pdf-to-image": ["Save the pages as images", "पेज इमेज के रूप में सेव करें"], "pdf-merge": ["Join with other PDFs", "दूसरी PDF से जोड़ें"]
+  };
+  /* ids of the tools that suit a file: kind "img" or "pdf", many = more than one file, except = the tool the person is already in */
+  api.handoffTools = function (kind, many, except) {
+    return Object.keys(api.TAKES).filter(function (id) {
+      var t = api.TAKES[id]; return id !== except && t.slice(0, 3) === kind && (!many || t.charAt(3) === "+");
+    });
+  };
   /* The catalogue the search runs over: every tool (name, ids, description, search words, category) and every category. Built once, on first use. */
   var SX = null;
   function sx() {
