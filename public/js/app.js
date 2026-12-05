@@ -10,15 +10,15 @@
   function stats() {
     var n = D.TOOLS.length, c = D.CATS.length;
     $$("stats").innerHTML =
-      '<span>' + D.icon("bolt", 16) + '<b data-count="' + n + '">' + n + '</b> <span data-en="free tools" data-hi="मुफ्त टूल्स">free tools</span></span>' +
-      '<span>' + D.icon("globe", 16) + '<b data-count="' + c + '">' + c + '</b> <span data-en="categories" data-hi="श्रेणियां">categories</span></span>' +
-      '<span>' + D.icon("shield", 16) + '<span data-en="Files stay on your device" data-hi="फाइलें आपके डिवाइस पर रहती हैं">Files stay on your device</span></span>' +
-      '<span>' + D.icon("gift", 16) + '<span data-en="No sign-up" data-hi="बिना साइन-अप">No sign-up</span></span>';
+      '<span class="st st-n">' + D.icon("bolt", 16) + '<b data-count="' + n + '">' + n + '</b> <span data-en="free tools" data-hi="मुफ्त टूल्स">free tools</span></span>' +
+      '<span class="st st-n">' + D.icon("globe", 16) + '<b data-count="' + c + '">' + c + '</b> <span data-en="categories" data-hi="श्रेणियां">categories</span></span>' +
+      '<span class="st">' + D.icon("shield", 16) + '<span data-en="Files stay on your device" data-hi="फाइलें आपके डिवाइस पर रहती हैं">Files stay on your device</span></span>' +
+      '<span class="st">' + D.icon("gift", 16) + '<span data-en="No sign-up" data-hi="बिना साइन-अप">No sign-up</span></span>';
   }
   function visuals() {
     document.querySelectorAll("[data-count]").forEach(function (b) { DTAcount(b, +b.getAttribute("data-count")); });
     var pids = ["pdf-merge", "image-compress", "qr-code", "resume-maker"];
-    $$("pop").innerHTML = pids.map(function (id) { var t = D.tool(id); return t ? '<a class="pchip" href="' + D.toolUrl(t) + '"><span data-en="' + D.esc(t.en) + '" data-hi="' + D.esc(t.hi) + '">' + D.esc(t.en) + "</span></a>" : ""; }).join("");
+    $$("pop").innerHTML = pids.map(function (id) { var t = D.tool(id); return t ? '<a class="pchip" style="--h:' + (D.cat(t.cat).hue || 45) + '" href="' + D.toolUrl(t) + '">' + D.icon(t.id, 16) + '<span data-en="' + D.esc(t.en) + '" data-hi="' + D.esc(t.hi) + '">' + D.esc(t.en) + "</span></a>" : ""; }).join("");
     var pill = function (t, hid) { var c = D.cat(t.cat); return '<a class="pill" style="--h:' + c.hue + '" href="' + D.toolUrl(t) + '"' + (hid ? ' tabindex="-1" aria-hidden="true"' : "") + ">" + D.icon(t.id, 18) + '<span data-en="' + D.esc(t.en) + '" data-hi="' + D.esc(t.hi) + '">' + D.esc(t.en) + "</span></a>"; };
     $$("marq").innerHTML = D.TOOLS.map(function (t) { return pill(t, true); }).join("") + D.TOOLS.map(function (t) { return pill(t, true); }).join("");
   }
@@ -99,6 +99,33 @@
   document.addEventListener("favchange", function () { renderMine(); done(); });
   document.addEventListener("langchange", function () { if (sugItems.length || si.value) suggest(); });
 
+  /* desktop hero: the showcase leans a little towards the mouse. Mouse only; off for "reduce motion" and when animation is switched off in Settings. */
+  function heroTilt() {
+    var hx = $$("hx"), box = document.querySelector(".hero-wrap");
+    if (!hx || !box || !window.matchMedia) return;
+    var mm = function (q) { return window.matchMedia(q).matches; };
+    if (!mm("(hover:hover) and (pointer:fine)") || mm("(prefers-reduced-motion:reduce)") || document.documentElement.getAttribute("data-motion") === "off") return;
+    var tx = 0, ty = 0, cx = 0, cy = 0, gx = "50%", gy = "28%", raf = 0, seen = true;
+    function frame() {
+      raf = 0; cx += (tx - cx) * 0.12; cy += (ty - cy) * 0.12;
+      hx.style.setProperty("--px", cx.toFixed(3)); hx.style.setProperty("--py", cy.toFixed(3));
+      hx.style.setProperty("--mx", gx); hx.style.setProperty("--my", gy);
+      if (Math.abs(tx - cx) > 0.002 || Math.abs(ty - cy) > 0.002) raf = requestAnimationFrame(frame);
+    }
+    function kick() { if (!raf && seen && !document.hidden) raf = requestAnimationFrame(frame); }
+    box.addEventListener("pointermove", function (e) {
+      if (e.pointerType && e.pointerType !== "mouse") return;
+      var r = hx.getBoundingClientRect(); if (!r.width) return;
+      var nx = ((e.clientX - r.left) / r.width) * 2 - 1, ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+      tx = Math.max(-1, Math.min(1, nx)); ty = Math.max(-1, Math.min(1, ny));
+      gx = Math.max(0, Math.min(100, (nx + 1) * 50)).toFixed(1) + "%"; gy = Math.max(0, Math.min(100, (ny + 1) * 50)).toFixed(1) + "%";
+      kick();
+    }, { passive: true });
+    box.addEventListener("pointerleave", function () { tx = 0; ty = 0; kick(); });
+    if (window.IntersectionObserver) new IntersectionObserver(function (en) { seen = en[0].isIntersecting; if (seen) kick(); }).observe(box);
+  }
+
   stats(); visuals(); renderCats(); renderNew(); renderMine(); renderChips(); renderGrid();
+  heroTilt();
   if (location.hash === "#tools" || location.hash === "#categories") setTimeout(function () { var el = document.querySelector(location.hash); if (el) el.scrollIntoView(); }, 50);
 })();

@@ -309,6 +309,24 @@ function externalScript(f, code) {
 }
 const seen = new Map();
 /* speed: scripts after <body> no longer block the first paint (external ones get defer, inline ones become modules, which also wait for the page) */
+/* Home hero on desktop: a glass "window" with six real tools and a few feature chips. Pre-rendered so it is in the HTML and takes its space from the first paint. */
+function heroShow() {
+  const e = D.esc, ids = ["pdf-merge", "image-compress", "resume-maker", "emi", "qr-code", "typing-helper"];
+  const tile = (id) => {
+    const t = D.tool(id), c = D.cat(t.cat);
+    return `<a class="hx-tile" style="--h:${c.hue || 45}" href="${D.toolUrl(t)}" tabindex="-1"><span class="ico">${D.icon(t.id, 22)}</span><span class="hx-t"><b data-en="${e(t.en)}" data-hi="${e(t.hi)}">${e(t.en)}</b><small data-en="${e(t.den)}" data-hi="${e(t.dhi)}">${e(t.den)}</small></span></a>`;
+  };
+  const chip = (cls, icon, en, hi) => `<div class="hx-chip ${cls}">${D.icon(icon, 18)}<span data-en="${e(en)}" data-hi="${e(hi)}">${e(en)}</span></div>`;
+  return `<div class="hx" id="hx"><i class="hx-halo"></i>` +
+    `<div class="hx-win"><div class="hx-bar"><b>DTAhub</b></div>` +
+    `<button type="button" class="hx-find" data-open-palette tabindex="-1">${D.icon("search", 18)}<span data-en="Search pdf, emi, qr…" data-hi="खोजें: pdf, emi, qr…">Search pdf, emi, qr…</span><kbd>Ctrl K</kbd></button>` +
+    `<div class="hx-grid">${ids.map(tile).join("")}</div><i class="hx-glare"></i></div>` +
+    chip("hx-c1", "shield", "Files stay on your device", "फाइलें आपके डिवाइस पर रहती हैं") +
+    chip("hx-c2", "bolt", "Works offline", "ऑफलाइन भी चलता है") +
+    chip("hx-c3", "globe", "Hindi and English", "हिंदी और English") +
+    chip("hx-c4", "gift", "No sign-up", "बिना साइन-अप") + `</div>`;
+}
+
 function finalizePages() {
   /* Make the visible fallback text equal to the English text (data-en) so no-JS readers and crawlers see real wording, not short stubs. */
   for (const f of walk(PUB).filter((x) => x.endsWith(".html"))) {
@@ -325,6 +343,7 @@ function finalizePages() {
       const feat = D.TOOLS.map((t, i) => ({ t, i })).sort((a, b) => (b.t.featured ? 1 : 0) - (a.t.featured ? 1 : 0) || a.i - b.i).map((x) => x.t);
       put("GRID", feat.map((t) => D.cardHTML(t, false)).join(""));
       put("CATS", D.CATS.map(D.catCardHTML).join(""));
+      put("SHOW", heroShow());
       fs.writeFileSync(f, h);
     }
   }
