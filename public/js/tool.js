@@ -31,6 +31,19 @@
     }, { passive: true });
   }
 
+  /* ---------- a tap anywhere on a tool card opens the tool ----------
+     The card's own link (a.stretch) only reaches the title row, so a tap on the icon, the description or the tags did nothing.
+     Links, buttons (the favourite star) and text selection keep working as they are. */
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || (e.button && e.button !== 0)) return;
+    var t = e.target; if (!t || !t.closest) return;
+    var card = t.closest(".card"); if (!card) return;
+    if (t.closest("a,button,input,select,textarea,label,summary")) return;
+    var sel = window.getSelection && window.getSelection(); if (sel && !sel.isCollapsed && String(sel)) return;
+    var a = card.querySelector("h3 a, a.stretch"); if (!a) return;
+    a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey }));
+  });
+
   /* ---------- favourites + recents ---------- */
   window.DTAfav = {
     list: function () { return getList("dta_fav"); },

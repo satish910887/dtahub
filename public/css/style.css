@@ -881,3 +881,6 @@ html[lang=hi] .hero2 .pop>b{letter-spacing:0;text-transform:none;font-size:.82re
 [data-motion=off] .hx,[data-motion=off] .hx *,[data-motion=off] .hero2 .gline,[data-motion=off] .hero2 .badge i::after{animation:none!important}
 /* the search palette ignores clicks while it fades out */
 .pal-bg:not(.open){pointer-events:none}
+/* the whole tool card is tappable (js/tool.js forwards the tap to the card's link); phones show a press state */
+.card{cursor:pointer}
+@media(hover:none){.card:active{border-color:hsl(var(--h,260) 80% 62%/.8);box-shadow:0 0 0 1px hsl(var(--h,260) 80% 62%/.35)}}
