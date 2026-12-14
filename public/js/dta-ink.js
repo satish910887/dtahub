@@ -83,7 +83,7 @@
     /* which side the writing is on: the side where the blocks spread out more than the grain explains */
     spread.sort(function (u, v) { return u - v; });
     var grain = spread[floor(spread.length * .25)] || 0, sigma = max(.5, grain / 2.07), pol = sd >= sl ? 1 : -1, T0 = max(12, 5 * sigma);
-    var bg = pol > 0 ? hi : lo, D = new Uint8Array(n), dh = new Uint32Array(256), gx = new Float32Array(w), ix0 = new Int32Array(w), ix1 = new Int32Array(w), nd = 0, dmaxv = 0;
+    var bg = pol > 0 ? hi : lo, BG = new Uint8ClampedArray(n * 3), D = new Uint8Array(n), dh = new Uint32Array(256), gx = new Float32Array(w), ix0 = new Int32Array(w), ix1 = new Int32Array(w), nd = 0, dmaxv = 0;
     for (x = 0; x < w; x++) { var q = min(bx - 1, max(0, (x + .5 - B / 2) / B)); ix0[x] = floor(q); ix1[x] = min(bx - 1, ix0[x] + 1); gx[x] = q - ix0[x]; }
     for (y = 0; y < h; y++) {
       var qy = min(by - 1, max(0, (y + .5 - B / 2) / B)), r0 = floor(qy), r1 = min(by - 1, r0 + 1), fy = qy - r0;
@@ -92,7 +92,7 @@
         i = y * w + x;
         for (c = 0; c < 3; c++) {
           var g = (bg[a00 + c] * (1 - fx) + bg[a01 + c] * fx) * (1 - fy) + (bg[a10 + c] * (1 - fx) + bg[a11 + c] * fx) * fy;
-          d = pol > 0 ? g - p[i * 4 + c] : p[i * 4 + c] - g; if (d > dm) dm = d;
+          BG[i * 3 + c] = g; d = pol > 0 ? g - p[i * 4 + c] : p[i * 4 + c] - g; if (d > dm) dm = d;
         }
         v = dm > 255 ? 255 : round(dm); D[i] = v; dh[v]++;
       }
@@ -100,18 +100,25 @@
     for (v = 0; v < 256; v++) if (v > T0) nd += dh[v];
     for (v = 0, acc = 0; v < 256; v++) { if (v <= T0) continue; acc += dh[v]; if (nd && acc >= .995 * nd) { dmaxv = v; break; } }
     var found = nd >= max(12, n * 3e-5) && dmaxv >= max(24, 5 * sigma), scale = max(dmaxv, 48), a = new Uint8ClampedArray(n), floorv = .5 * T0;
-    for (i = 0; i < n; i++) { v = D[i]; a[i] = v < floorv ? 0 : 255 * v / scale; }
-    var ink, paper = [0, 0, 0], hh = new Uint32Array(256), nh = 0, thr = 64, cs = 0, lim = .85 * 255, fill = pol > 0 ? [30, 30, 30] : [235, 235, 235];
+    var ink = pol > 0 ? [30, 30, 30] : [235, 235, 235], paper = [0, 0, 0], hh = new Uint32Array(256), nh = 0, thr = 64, cs = 0;
     for (k = 0; k < nb; k++) { paper[0] += med[k * 3]; paper[1] += med[k * 3 + 1]; paper[2] += med[k * 3 + 2]; }
     paper = paper.map(function (s2) { return round(s2 / nb); });
-    ink = fill;
     if (found) {
+      /* the colour of the writing: the average of its strongest pixels */
+      var s0 = 0, s1 = 0, s2 = 0, stp = n > 2e6 ? 3 : 1, lim = max(T0 + 1, .9 * dmaxv);
+      for (i = 0; i < n; i += stp) if (D[i] >= lim) { s0 += p[i * 4]; s1 += p[i * 4 + 1]; s2 += p[i * 4 + 2]; cs++; }
+      if (cs) ink = [s0 / cs, s1 / cs, s2 / cs];
+      /* how much of each pixel is writing: its place on the way from the paper colour behind it to the colour of the writing (so shaded paper does not weaken the writing) */
+      var cr, cg, cb, den, num;
+      for (i = 0; i < n; i++) {
+        if (D[i] < floorv) continue;
+        cr = BG[i * 3] - ink[0]; cg = BG[i * 3 + 1] - ink[1]; cb = BG[i * 3 + 2] - ink[2]; den = cr * cr + cg * cg + cb * cb; if (den < 900) continue;
+        num = cr * (BG[i * 3] - p[i * 4]) + cg * (BG[i * 3 + 1] - p[i * 4 + 1]) + cb * (BG[i * 3 + 2] - p[i * 4 + 2]); v = 255 * num / den; a[i] = v < 0 ? 0 : v > 255 ? 255 : v;
+      }
+      ink = [round(ink[0]), round(ink[1]), round(ink[2])];
       for (i = 0; i < n; i++) { v = a[i]; if (v >= 24) { hh[v]++; nh++; } }
       thr = min(110, max(48, otsu(hh, nh)));
-      var s0 = 0, s1 = 0, s2 = 0, stp = n > 2e6 ? 3 : 1;
-      for (i = 0; i < n; i += stp) if (a[i] >= lim) { s0 += p[i * 4]; s1 += p[i * 4 + 1]; s2 += p[i * 4 + 2]; cs++; }
-      if (cs) ink = [round(s0 / cs), round(s1 / cs), round(s2 / cs)];
-    }
+    } else for (i = 0; i < n; i++) { v = D[i]; a[i] = v < floorv ? 0 : 255 * v / scale; }
     for (i = 0, cs = 0; i < n; i++) if (a[i] >= thr) cs++;
     return { a: a, ink: ink, paper: paper, pol: pol, thr: thr, lvl: scale, found: found, frac: cs / n, sigma: sigma };
   }
