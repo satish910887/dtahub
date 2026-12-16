@@ -1,13 +1,14 @@
+import { initTextTools } from "./tools-image-editor-text.js";
 var PI=Math.PI,im=null,file=null,job=null,S=null,hist=[],hp=-1,base=null,bk="",cmp=false,pc=null,pk="",tool="";
 function fresh(){return{rot:0,fx:1,fy:1,ang:0,crop:{x:0,y:0,w:1,h:1},ratio:0,gr:0,se:0,iv:0,flt:"none",
  v:{ex:0,br:0,co:0,hl:0,sh:0,sa:0,vi:0,tp:0,ti:0,cl:0,bl:0,sp:0,pz:0,vg:0,gn:0,lo:0,hi:255},
- t:{t:"",sz:8,op:90,co:"#ffffff",pos:"br",ol:1,fo:"sans"},ann:[],
+ t:{t:"",sz:8,op:90,co:"#ffffff",pos:"br",ol:1,fo:"sans"},ann:[],tl:[],rm:[],
  cv:{m:[[0,0],[255,255]],r:[[0,0],[255,255]],g:[[0,0],[255,255]],b:[[0,0],[255,255]]},
  hs:[[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]],
  rt:[],fb:{t:"off",x:.5,y:.5,r:.25,am:50,an:0},rb:{on:0,c:[255,255,255],tol:25,so:30,all:0},fr:{w:0,c:"#ffffff",rd:0}}}
 var FONTS={sans:"'Space Grotesk','Noto Sans Devanagari',system-ui,sans-serif",serif:"Georgia,'Noto Serif Devanagari','Times New Roman',serif",mono:"ui-monospace,Menlo,Consolas,'Courier New',monospace",hand:"'Segoe Script','Bradley Hand','Comic Sans MS','Noto Sans Devanagari',cursive",bold:"Impact,'Arial Black','Noto Sans Devanagari',sans-serif"};
 var rtool="",picking=false;
-function updMode(){var w=$("cmpw");if(!w||!S)return;var a=(!$("pAnn").hidden&&!!tool)||(!$("pRet").hidden&&!!rtool)||(!$("pFoc").hidden&&S.fb.t!=="off")||(!$("pCut").hidden&&picking);w.classList.toggle("ann",!!a)}
+function updMode(){var w=$("cmpw");if(!w||!S)return;var a=(!$("pAnn").hidden&&!!tool)||(!$("pRet").hidden&&!!rtool)||(!$("pFoc").hidden&&S.fb.t!=="off")||(!$("pCut").hidden&&picking)||!$("pTx2").hidden;w.classList.toggle("ann",!!a)}
 var SL={ang:["ang","Straighten","सीधा करें",-45,45,.5],
  adj:[["ex","Exposure","एक्सपोज़र"],["br","Brightness","चमक"],["co","Contrast","कॉन्ट्रास्ट"],["hl","Highlights","हाइलाइट"],["sh","Shadows","शैडो"],["sa","Saturation","रंग की गहराई"],["vi","Vibrance","वाइब्रेंस"],["tp","Warmth","गर्माहट"],["ti","Tint","टिंट"],["cl","Clarity","क्लैरिटी"]],
  fx:[["bl","Blur","ब्लर",0,100],["sp","Sharpen","शार्प",0,100],["pz","Pixelate","पिक्सेल",0,100],["vg","Vignette","वignette",0,100],["gn","Grain","ग्रेन",0,100]]};
@@ -43,7 +44,7 @@ function commit(){var j=snap();if(hist[hp]===j)return;hist=hist.slice(0,hp+1);hi
 function btns(){$("undo").disabled=hp<=0;$("redo").disabled=hp>=hist.length-1}
 function go(i){hp=i;S=JSON.parse(hist[hp]);syncUI();schedule();btns()}
 $("undo").onclick=function(){if(hp>0)go(hp-1)};$("redo").onclick=function(){if(hp<hist.length-1)go(hp+1)};
-$("rs").onclick=function(){S=fresh();syncUI();schedule();commit()};
+$("rs").onclick=function(){S=fresh();TX.reset();syncUI();schedule();commit()};
 function syncUI(){
  SL.adj.forEach(function(a){$("s_"+a[0]).value=S.v[a[0]];$("n_"+a[0]).textContent=S.v[a[0]]});
  SL.fx.forEach(function(a){$("s_"+a[0]).value=S.v[a[0]];$("n_"+a[0]).textContent=S.v[a[0]]});
@@ -54,16 +55,28 @@ function syncUI(){
  $("tx").value=S.t.t;$("tsz").value=S.t.sz;$("top").value=S.t.op;$("tco").value=S.t.co;$("tpos").value=S.t.pos;$("tol").checked=!!S.t.ol;
  $("tfo").value=S.t.fo||"sans";
  syncPro();
+ TX.sync();
  placeCrop();
 }
 /* ---------- geometry ---------- */
-function transformed(max){
+function transformed(max,rg){
  var W=im.naturalWidth,H=im.naturalHeight,k=max?Math.min(1,max/Math.max(W,H)):1,w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
- var q=S.rot%180!==0,cw=q?h:w,ch=q?w:h,c=document.createElement("canvas");c.width=cw;c.height=ch;
+ var q=S.rot%180!==0,cw=q?h:w,ch=q?w:h,c=document.createElement("canvas"),rx=0,ry=0,rw=cw,rh=ch;
+ if(rg){rx=Math.max(0,Math.min(cw-1,Math.floor(rg.x*cw)));ry=Math.max(0,Math.min(ch-1,Math.floor(rg.y*ch)));rw=Math.max(1,Math.min(cw-rx,Math.ceil(rg.w*cw)));rh=Math.max(1,Math.min(ch-ry,Math.ceil(rg.h*ch)))}
+ c.width=rw;c.height=rh;
  var x=c.getContext("2d"),a=S.ang*PI/180,sc=1;
  if(a){var aa=Math.abs(a);sc=Math.cos(aa)+Math.sin(aa)*Math.max(cw/ch,ch/cw)}
- x.imageSmoothingQuality="high";x.translate(cw/2,ch/2);x.rotate(a);x.scale(sc,sc);x.rotate(S.rot*PI/180);x.scale(S.fx,S.fy);
- x.drawImage(im.el,-w/2,-h/2,w,h);return c;
+ x.imageSmoothingQuality="high";x.translate(cw/2-rx,ch/2-ry);x.rotate(a);x.scale(sc,sc);x.rotate(S.rot*PI/180);x.scale(S.fx,S.fy);
+ x.drawImage(im.el,-w/2,-h/2,w,h);
+ if(rg){c.ox=rx;c.oy=ry;c.cw=cw;c.ch=ch}
+ return c;
+}
+/* a part of the photo (box = fractions of the turned photo) at the size the handwriting reader wants: no more than max px on its long side.
+   c.ox, c.oy = where the part starts and c.cw, c.ch = the size of the whole photo, in the pixels of the part */
+function regionCanvas(box,max){
+ var W0=im.naturalWidth,H0=im.naturalHeight,q=S.rot%180!==0,rw=Math.max(.001,box.w)*(q?H0:W0),rh=Math.max(.001,box.h)*(q?W0:H0);
+ var k=Math.min(1,max/Math.max(rw,rh));
+ return transformed(k<1?k*Math.max(W0,H0):0,box);
 }
 function fitRatio(){
  var r=S.ratio,c=S.crop,W=base.width,H=base.height,cx=c.x+c.w/2,cy=c.y+c.h/2,w=c.w,h=w*W/(r*H);
@@ -81,7 +94,9 @@ function drawText(x,W,H,rx,ry,rw,rh){
  if(t.ol){x.lineWidth=Math.max(2,px/6);x.strokeStyle="rgba(0,0,0,.75)";x.lineJoin="round";x.strokeText(t.t,tx,ty)}
  x.fillStyle=t.co;x.fillText(t.t,tx,ty);x.restore();
 }
-function dropAnn(){if((S.ann&&S.ann.length)||(S.rt&&S.rt.length)){S.ann=[];S.rt=[];toast(L("Drawings removed because the photo was rotated. Undo brings them back.","फोटो घुमाने से ड्रॉइंग हट गई। Undo से वापस आ जाएगी।"))}}
+function dropAnn(){if((S.ann&&S.ann.length)||(S.rt&&S.rt.length)||(S.tl&&S.tl.length)||(S.rm&&S.rm.length)){S.ann=[];S.rt=[];S.tl=[];S.rm=[];TX.reset();toast(L("Drawings and text edits removed because the photo was rotated. Undo brings them back.","फोटो घुमाने से ड्रॉइंग और टेक्स्ट एडिट हट गए। Undo से वापस आ जाएंगे।"))}}
+/* the Text tools tab (add text, remove text, handwriting): /js/pg/tools-image-editor-text.js. The preview and the save call it at fixed points. */
+var TX=initTextTools({FONTS:FONTS,S:function(){return S},wrap:$("cmpw"),base:function(){return base},commit:commit,schedule:schedule,updMode:updMode,hasImage:function(){return !!im},region:regionCanvas});
 function rr(x,X,Y,W,H,r){r=Math.max(0,Math.min(r,W/2,H/2));x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+H,r);x.arcTo(X+W,Y+H,X,Y+H,r);x.arcTo(X,Y+H,X,Y,r);x.arcTo(X,Y,X+W,Y,r);x.closePath()}
 function drawFrame(x,rx,ry,rw,rh,jpg){
  var f=S.fr;if(!f||(!f.w&&!f.rd))return;var m=Math.min(rw,rh),bw=m*f.w/100,r=m*f.rd/100;
@@ -128,12 +143,15 @@ function render(){
  var key=S.rot+"|"+S.fx+"|"+S.fy+"|"+S.ang;
  if(key!==bk){base=transformed(900);bk=key;pk="";if(S.ratio)fitRatio();placeCrop()}
  var cv=$("cv"),x=cv.getContext("2d");cv.width=base.width;cv.height=base.height;
- var pkey=key+JSON.stringify(params())+JSON.stringify(S.rb);
- if(pkey!==pk){pc=pc||document.createElement("canvas");pc.width=base.width;pc.height=base.height;var px=pc.getContext("2d");px.clearRect(0,0,pc.width,pc.height);px.drawImage(base,0,0);var id=px.getImageData(0,0,pc.width,pc.height);if(S.rb.on)DTAfx.cutout(id,S.rb);DTAfx.process(id,params());px.putImageData(id,0,0);pk=pkey}
- x.drawImage(pc,0,0);drawAnn(x,cv.width,cv.height);
+ var pkey=key+JSON.stringify(params())+JSON.stringify(S.rb)+"|"+TX.key();
+ if(pkey!==pk){pc=pc||document.createElement("canvas");pc.width=base.width;pc.height=base.height;var px=pc.getContext("2d");px.clearRect(0,0,pc.width,pc.height);px.drawImage(base,0,0);var id=px.getImageData(0,0,pc.width,pc.height);
+  TX.removeIn(id);
+  if(TX.hasBl()){px.putImageData(id,0,0);TX.draw(px,pc.width,pc.height,0);id=px.getImageData(0,0,pc.width,pc.height)}
+  if(S.rb.on)DTAfx.cutout(id,S.rb);DTAfx.process(id,params());px.putImageData(id,0,0);pk=pkey}
+ x.drawImage(pc,0,0);if(TX.hasOv())TX.draw(x,cv.width,cv.height,1);drawAnn(x,cv.width,cv.height);
  var c=S.crop;drawText(x,cv.width,cv.height,c.x*cv.width,c.y*cv.height,c.w*cv.width,c.h*cv.height);
  drawFrame(x,c.x*cv.width,c.y*cv.height,c.w*cv.width,c.h*cv.height,false);
- guide(x,cv.width,cv.height);
+ guide(x,cv.width,cv.height);TX.guide(x,cv.width,cv.height);
  if(cmp){var o=$("cvo");o.width=base.width;o.height=base.height;o.getContext("2d").drawImage(base,0,0);clip()}
 }
 function guide(x,W,H){
@@ -178,7 +196,7 @@ function placeCrop(){
 })();
 /* ---------- controls ---------- */
 document.querySelectorAll(".ie-tabs .chip").forEach(function(b){b.onclick=function(){
- document.querySelectorAll(".ie-tabs .chip").forEach(function(x){var on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-selected",on?"true":"false");$(x.dataset.tab).hidden=!on})}});
+ document.querySelectorAll(".ie-tabs .chip").forEach(function(x){var on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-selected",on?"true":"false");$(x.dataset.tab).hidden=!on});schedule()}});
 function geo(f){return function(){dropAnn();f();bk="";schedule();commit()}}
 $("rl").onclick=geo(function(){S.rot=(S.rot+270)%360;S.crop={x:0,y:0,w:1,h:1}});
 $("rr").onclick=geo(function(){S.rot=(S.rot+90)%360;S.crop={x:0,y:0,w:1,h:1}});
@@ -209,7 +227,7 @@ $("f").addEventListener("change",async function(){
  job=null;u.end();
  if(bad){if(bad.name==="Cancelled")return;$("ctl").hidden=true;$("err").hidden=false;$("err").textContent=DTAimgJob.explain(bad,"This file could not be read as an image.","यह फाइल इमेज की तरह नहीं खुली।");return}
  var c=DTAimgJob.toCanvas(r);
- im={naturalWidth:c.width,naturalHeight:c.height,el:c};file=f;S=fresh();bk="";hist=[];hp=-1;$("ctl").hidden=false;$("dt").textContent=f.name;
+ im={naturalWidth:c.width,naturalHeight:c.height,el:c};file=f;S=fresh();TX.reset();bk="";hist=[];hp=-1;$("ctl").hidden=false;$("dt").textContent=f.name;
  showInfo(r,f);$("fm").value=r.type==="jpeg"?"image/jpeg":r.type==="webp"?"image/webp":"image/png";render();syncUI();commit();
 });
 /* the pixel effects run in the image worker, so a big export does not freeze the page and can be cancelled */
@@ -221,16 +239,18 @@ async function fxPass(cv,o,onP){
 }
 async function exportBlob(fm,q,onP){
  var t=transformed(0),c=S.crop,W=t.width,H=t.height,P=function(a,b){return onP?function(f){onP(a+f*(b-a))}:null};
- if(S.rb.on)await fxPass(t,{cutout:S.rb},P(0,.25));
+ if(S.rm&&S.rm.length)await fxPass(t,{rm:S.rm},P(0,.15));
+ if(TX.hasBl())TX.draw(t.getContext("2d"),W,H,0);
+ if(S.rb.on)await fxPass(t,{cutout:S.rb},P(.15,.3));
  var sx=Math.round(c.x*W),sy=Math.round(c.y*H),sw=Math.max(1,Math.min(W-sx,Math.round(c.w*W))),sh=Math.max(1,Math.min(H-sy,Math.round(c.h*H)));
  var mx=+$("mx").value||0,k=mx>0?Math.min(1,mx/Math.max(sw,sh)):1,dw=Math.max(1,Math.round(sw*k)),dh=Math.max(1,Math.round(sh*k));
  var o=document.createElement("canvas");o.width=dw;o.height=dh;var x=o.getContext("2d");x.imageSmoothingQuality="high";
  if(fm==="image/jpeg"){x.fillStyle="#fff";x.fillRect(0,0,dw,dh)}
  x.drawImage(t,sx,sy,sw,sh,0,0,dw,dh);
  t.width=t.height=1;
- await fxPass(o,{params:params({x:sx/W,y:sy/H,w:sw/W,h:sh/H,W:W,H:H})},P(.25,.9));
+ await fxPass(o,{params:params({x:sx/W,y:sy/H,w:sw/W,h:sh/H,W:W,H:H})},P(.3,.9));
  if(onP)onP(.92);
- if(S.ann.length){x.save();x.translate(-sx*dw/sw,-sy*dh/sh);x.scale(dw/sw,dh/sh);drawAnn(x,W,H);x.restore()}
+ if(S.ann.length||TX.hasOv()){x.save();x.translate(-sx*dw/sw,-sy*dh/sh);x.scale(dw/sw,dh/sh);TX.draw(x,W,H,1);drawAnn(x,W,H);x.restore()}
  drawText(x,dw,dh,0,0,dw,dh);
  drawFrame(x,0,0,dw,dh,fm==="image/jpeg");
  var b=await new Promise(function(r){o.toBlob(r,fm,q)});if(!b)throw 0;return{b:b,w:dw,h:dh};

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/css/tool.css">
+<link rel="stylesheet" href="/css/ie-fonts.css">
 
 <!--DTA:META--><title>Image Editor – Free Online Tool | DTAhub</title>
 <meta name="description" content="Image Editor crops with a draggable box and fixed shapes such as 1:1 or 16:9, rotates, flips and straightens, adjusts exposure, contrast, highlights, shadows…">
@@ -87,6 +88,7 @@
    <button class="chip" role="tab" aria-selected="false" data-tab="pFoc" type="button" data-en="Focus blur" data-hi="फोकस ब्लर">Focus blur</button>
    <button class="chip" role="tab" aria-selected="false" data-tab="pCut" type="button" data-en="Remove background" data-hi="बैकग्राउंड हटाएं">Remove background</button>
    <button class="chip" role="tab" aria-selected="false" data-tab="pFrm" type="button" data-en="Frame" data-hi="फ्रेम">Frame</button>
+   <button class="chip" role="tab" aria-selected="false" data-tab="pTx2" type="button" data-en="Text tools" data-hi="टेक्स्ट टूल्स">Text tools</button>
    <button class="chip" role="tab" aria-selected="false" data-tab="pAnn" type="button" data-en="Draw &amp; hide" data-hi="ड्रॉ और छुपाएं">Draw &amp; hide</button>
    <button class="chip" role="tab" aria-selected="false" data-tab="pTxt" type="button" data-en="Watermark" data-hi="वॉटरमार्क">Watermark</button>
   </div>
@@ -157,6 +159,83 @@
   </div>
   <div class="ie-pane" id="pFlt" hidden><div class="seg" id="flts"></div><div class="seg"><button class="btn" id="gr" type="button" aria-pressed="false" data-en="Black &amp; white" data-hi="ब्लैक एंड व्हाइट">Black &amp; white</button><button class="btn" id="se" type="button" aria-pressed="false" data-en="Sepia" data-hi="सेपिया">Sepia</button><button class="btn" id="iv" type="button" aria-pressed="false" data-en="Invert" data-hi="उल्टे रंग">Invert</button></div></div>
   <div class="ie-pane" id="pFx" hidden><div id="sl-fx"></div></div>
+  <div class="ie-pane" id="pTx2" hidden>
+   <div class="seg" id="ttm" role="group" aria-label="Text tool">
+    <button class="chip" type="button" data-m="add" aria-pressed="true" data-en="T Add text" data-hi="T टेक्स्ट जोड़ें">T Add text</button>
+    <button class="chip" type="button" data-m="rem" aria-pressed="false" data-en="⌫ Remove text" data-hi="⌫ टेक्स्ट हटाएं">⌫ Remove text</button>
+    <button class="chip" type="button" data-m="hw" aria-pressed="false" data-en="✍ Handwriting" data-hi="✍ हैंडराइटिंग">✍ Handwriting</button>
+   </div>
+   <p class="hint tt-h" data-m="add" data-en="Type your text and tap Add text. Drag it on the photo, and pull the yellow dot to resize and turn it." data-hi="अपना टेक्स्ट लिखकर टेक्स्ट जोड़ें दबाएं। उसे फोटो पर खींचें, और पीले बिंदु को खींचकर साइज़ और घुमाव बदलें।">Type your text and tap Add text. Drag it on the photo, and pull the yellow dot to resize and turn it.</p>
+   <p class="hint tt-h" data-m="rem" hidden data-en="Paint over the writing you want gone, or draw a box around it. The paper or background is filled back in, in the preview and in the saved file." data-hi="जो लिखावट हटानी है उस पर ब्रश चलाएं, या उसके चारों ओर बॉक्स बनाएं। कागज़ या बैकग्राउंड वापस भर दिया जाता है, प्रीव्यू में भी और सेव की गई फाइल में भी।">Paint over the writing you want gone, or draw a box around it. The paper or background is filled back in, in the preview and in the saved file.</p>
+   <p class="hint tt-h" data-m="hw" hidden data-en="Teach it your handwriting from a photo of your own writing. Then write new words in the same hand, or replace a word in the photo." data-hi="अपनी लिखावट की फोटो से उसे अपनी हैंडराइटिंग सिखाएं। फिर उसी हाथ से नए शब्द लिखें, या फोटो का कोई शब्द बदलें।">Teach it your handwriting from a photo of your own writing. Then write new words in the same hand, or replace a word in the photo.</p>
+   <div id="ttE">
+    <label for="tt-txt" data-en="Text" data-hi="टेक्स्ट">Text</label>
+    <textarea id="tt-txt" rows="2" maxlength="400" placeholder="Text / टेक्स्ट"></textarea>
+    <div class="seg">
+     <button class="btn gold" id="tt-add" type="button" data-en="Add text" data-hi="टेक्स्ट जोड़ें">Add text</button>
+     <button class="btn gold" id="tt-wr" type="button" hidden data-en="Write in my handwriting" data-hi="मेरी हैंडराइटिंग में लिखें">Write in my handwriting</button>
+     <button class="btn" id="tt-dup" type="button" data-en="Duplicate" data-hi="कॉपी बनाएं">Duplicate</button>
+     <button class="btn" id="tt-del" type="button" data-en="Delete" data-hi="हटाएं">Delete</button>
+    </div>
+    <div class="seg" id="tt-list" role="group" aria-label="Text on the photo"></div>
+    <div id="tt-props" hidden>
+     <div class="two">
+      <div><label for="tt-sz"><span data-en="Size" data-hi="साइज़">Size</span><b id="tt-szn">7</b></label><input id="tt-sz" type="range" min="1" max="40" step=".5" value="7"></div>
+      <div><label for="tt-ro"><span data-en="Turn" data-hi="घुमाव">Turn</span><b id="tt-ron">0°</b></label><input id="tt-ro" type="range" min="-180" max="180" value="0"></div>
+     </div>
+     <div class="two">
+      <div><label for="tt-op"><span data-en="Opacity" data-hi="पारदर्शिता">Opacity</span><b id="tt-opn">100</b></label><input id="tt-op" type="range" min="10" max="100" value="100"></div>
+      <div><label for="tt-co" data-en="Colour" data-hi="रंग">Colour</label><div class="tt-row"><input id="tt-co" type="color" value="#ffffff"><button class="btn" id="tt-eye" type="button" aria-pressed="false" data-en="Pick from photo" data-hi="फोटो से लें">Pick from photo</button></div></div>
+     </div>
+     <div id="tt-tx">
+      <label for="tt-fo" data-en="Font" data-hi="फॉन्ट">Font</label><select id="tt-fo"></select>
+      <label class="chk"><input id="tt-ol" type="checkbox" checked><span data-en="Outline (easier to read)" data-hi="बाहरी रेखा (पढ़ने में आसान)">Outline (easier to read)</span></label>
+      <label class="chk"><input id="tt-bd" type="checkbox" checked><span data-en="Bold" data-hi="मोटा">Bold</span></label>
+     </div>
+     <div id="tt-hx" hidden>
+      <div class="two">
+       <div><label for="tt-sp"><span data-en="Letter spacing" data-hi="अक्षरों की दूरी">Letter spacing</span><b id="tt-spn">0</b></label><input id="tt-sp" type="range" min="-40" max="100" value="0"></div>
+       <div><label for="tt-jt"><span data-en="Natural variation" data-hi="प्राकृतिक अंतर">Natural variation</span><b id="tt-jtn">40</b></label><input id="tt-jt" type="range" min="0" max="100" value="40"></div>
+      </div>
+      <label class="chk"><input id="tt-rg" type="checkbox"><span data-en="Also use rough letters" data-hi="कच्चे अक्षर भी इस्तेमाल करें">Also use rough letters</span></label>
+      <label for="tt-fb" data-en="Font for letters not taught yet" data-hi="जो अक्षर नहीं सिखाए उनके लिए फॉन्ट">Font for letters not taught yet</label><select id="tt-fb"></select>
+      <div class="seg"><button class="btn" id="tt-ink" type="button" data-en="Use my ink colour" data-hi="मेरी स्याही का रंग">Use my ink colour</button><button class="btn" id="tt-again" type="button" data-en="Another try" data-hi="दोबारा लिखें">Another try</button></div>
+     </div>
+     <label class="chk"><input id="tt-bl" type="checkbox"><span data-en="Blend into the photo (looks inked, not stuck on)" data-hi="फोटो में मिला दें (स्याही जैसा दिखे, चिपकाया हुआ नहीं)">Blend into the photo (looks inked, not stuck on)</span></label>
+     <div class="tt-lab" data-en="Move a little" data-hi="थोड़ा खिसकाएं">Move a little</div>
+     <div id="tt-nd" role="group" aria-label="Move a little">
+      <button class="btn" type="button" data-d="-1,0" data-label-en="Move left" data-label-hi="बाएं खिसकाएं" aria-label="Move left">←</button>
+      <button class="btn" type="button" data-d="0,-1" data-label-en="Move up" data-label-hi="ऊपर खिसकाएं" aria-label="Move up">↑</button>
+      <button class="btn" type="button" data-d="0,1" data-label-en="Move down" data-label-hi="नीचे खिसकाएं" aria-label="Move down">↓</button>
+      <button class="btn" type="button" data-d="1,0" data-label-en="Move right" data-label-hi="दाएं खिसकाएं" aria-label="Move right">→</button>
+     </div>
+    </div>
+   </div>
+   <div id="ttR" hidden>
+    <div class="seg" id="tt-rt" role="group" aria-label="How to choose the writing">
+     <button class="chip" type="button" data-t="b" aria-pressed="true" data-en="Brush" data-hi="ब्रश">Brush</button>
+     <button class="chip" type="button" data-t="r" aria-pressed="false" data-en="Box" data-hi="बॉक्स">Box</button>
+    </div>
+    <label for="tt-rz"><span data-en="Brush size" data-hi="ब्रश साइज़">Brush size</span><b id="tt-rzn">12</b></label><input id="tt-rz" type="range" min="3" max="40" value="12">
+    <label class="chk"><input id="tt-sm" type="checkbox" checked><span data-en="Take away only the writing and keep the paper's lines and texture" data-hi="सिर्फ लिखावट हटाएं और कागज़ की लाइनें व बनावट रहने दें">Take away only the writing and keep the paper's lines and texture</span></label>
+    <div class="seg"><button class="btn" id="tt-ru" type="button" disabled data-en="Undo last area" data-hi="आखिरी हिस्सा वापस">Undo last area</button><button class="btn" id="tt-rc" type="button" disabled data-en="Clear all" data-hi="सब वापस लाएं">Clear all</button></div>
+    <p class="hint" id="tt-rs" role="status" aria-live="polite"></p>
+   </div>
+   <div id="ttW" hidden>
+    <div class="seg"><button class="btn" id="tt-sel" type="button" aria-pressed="false" data-en="▭ Draw a box around some writing" data-hi="▭ लिखावट के चारों ओर बॉक्स बनाएं">▭ Draw a box around some writing</button><button class="btn" id="tt-selc" type="button" data-en="Clear box" data-hi="बॉक्स हटाएं">Clear box</button></div>
+    <label for="tt-old" data-en="What does the writing in the box say?" data-hi="बॉक्स की लिखावट में क्या लिखा है?">What does the writing in the box say?</label>
+    <input id="tt-old" type="text" maxlength="300" autocomplete="off" placeholder="Type it exactly / जैसा लिखा है वैसा टाइप करें">
+    <div class="seg"><button class="btn" id="tt-learn" type="button" data-en="Teach my handwriting" data-hi="मेरी हैंडराइटिंग सिखाएं">Teach my handwriting</button><button class="btn gold" id="tt-rep" type="button" data-en="Replace the writing in the box" data-hi="बॉक्स की लिखावट बदलें">Replace the writing in the box</button></div>
+    <p class="hint" id="tt-ls" role="status" aria-live="polite"></p>
+    <p class="hint" id="tt-miss" role="status"></p>
+    <div class="two tt-prow">
+     <div><label for="tt-pr" data-en="My handwriting" data-hi="मेरी हैंडराइटिंग">My handwriting</label><select id="tt-pr"></select></div>
+     <div class="seg"><button class="btn" id="tt-pn" type="button" data-en="New" data-hi="नई">New</button><button class="btn" id="tt-pd" type="button"><span data-en="Forget" data-hi="भुलाएं">Forget</span></button></div>
+    </div>
+    <details id="tt-gd"><summary><span data-en="Letters taught" data-hi="सिखाए गए अक्षर">Letters taught</span>: <b id="tt-cnt">0</b></summary><div id="tt-gal" class="tt-gal"></div></details>
+   </div>
+   <p class="hint tt-note" data-en="Edit only pictures that are yours or that you may edit. Do not copy someone else's handwriting or signature, and do not change a document, receipt or record to mislead anyone." data-hi="सिर्फ वही तस्वीरें एडिट करें जो आपकी हैं या जिन्हें एडिट करने की आपको अनुमति है। किसी और की हैंडराइटिंग या हस्ताक्षर की नकल न करें, और किसी दस्तावेज़, रसीद या रिकॉर्ड को किसी को गुमराह करने के लिए न बदलें।">Edit only pictures that are yours or that you may edit. Do not copy someone else's handwriting or signature, and do not change a document, receipt or record to mislead anyone.</p>
+  </div>
   <div class="ie-pane" id="pAnn" hidden>
    <p class="hint" data-en="Pick a tool, then drag on the photo. Do crop and rotate first: rotating later clears drawings." data-hi="टूल चुनें, फिर फोटो पर खींचें। पहले क्रॉप और रोटेट करें: बाद में घुमाने पर ड्रॉइंग हट जाती है।">Pick a tool, then drag on the photo. Do crop and rotate first: rotating later clears drawings.</p>
    <div class="seg" id="atools" role="group" aria-label="Drawing tool">
@@ -198,6 +277,12 @@
 .ie-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;margin-top:6px}.ie-tabs .chip{flex:none}
 .ie-pane{border-top:1px solid var(--line);padding-top:8px}.ie-pane label b{float:right;color:var(--gold);font-weight:600}
 .ie-top .btn,.ie-pane .seg .btn{flex:1 1 auto}.sub{font-size:1rem;margin:16px 0 4px}.seg .btn[aria-pressed=true],.seg .chip[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.tt-h{margin:8px 0}#pTx2 textarea{min-height:64px;margin-top:4px}#pTx2 select{width:100%}.tt-row{display:flex;gap:8px;align-items:center}.tt-row input[type=color]{flex:none}.tt-row .btn{flex:1}
+#tt-list:empty{display:none}#tt-list .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tt-lab{font-size:.85rem;color:var(--muted);margin-top:10px}#tt-nd{display:flex;gap:8px;margin:6px 0 4px}#tt-nd .btn{flex:1;min-width:44px;font-size:1.15rem}
+.tt-prow{margin-top:12px}#pTx2 details{margin:10px 0}#pTx2 summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px}#pTx2 summary b{color:var(--gold)}
+.tt-gal{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tt-g{border:1px solid var(--line);border-radius:8px;padding:3px;min-width:38px;min-height:38px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:#fbf9f3}
+.tt-g:hover,.tt-g:focus-visible{border-color:var(--gold)}.tt-note{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}.hint:empty{display:none}
 .ie-curve{display:block;width:100%;max-width:300px;aspect-ratio:1;touch-action:none;border:1px solid var(--line);border-radius:12px;background:var(--surface,transparent);margin:8px 0}.ie-top .btn:disabled{opacity:.45}.ie-wrap.ann{cursor:crosshair}.ie-wrap.ann .ie-crop{display:none}
 </style>
 <!--DTA:EXTRA--><aside class="privacy-note"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.200 2.800 7.500 7 9.500 4.200-2 7-5.300 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.500 10"/></svg><p data-en="Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone)." data-hi="आपकी फाइलें आपके डिवाइस पर प्रोसेस होती हैं, अपलोड नहीं होतीं। बड़ी फाइलें छोटे हिस्सों में चलती हैं, इसलिए सीमा आपके डिवाइस की मेमोरी पर निर्भर है (कंप्यूटर पर लगभग 400 MB तक की फोटो और 2 GB तक की PDF, पुराने फोन पर कम)।">Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone).</p></aside>
@@ -224,6 +309,8 @@
 <script defer src="/js/img.js"></script>
 <script defer src="/js/imgfx.js"></script>
 <script defer src="/js/dta-img-job.js"></script>
+<script defer src="/js/dta-ink.js"></script>
+<script defer src="/js/dta-ink-hw.js"></script>
 <script type="module" src="/js/pg/tools-image-editor.js"></script>
 
 </body>

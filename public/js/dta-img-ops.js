@@ -4,7 +4,7 @@
      load     { file, maxPixels, maxSide }          -> { w, h, ow, oh, scale, rgba: ArrayBuffer, alpha }  a reduced, upright picture (for editors and previews)
      process  { file, w, h, maxSide, fit, bg, format, quality, maxBytes, ... } -> { blob, w, h, size, quality, tries, ... }  read, resize, write
      encode   { rgba, w, h, format, quality, maxBytes, bg } -> { blob, ... }  pixels that are already in memory, written as JPEG, PNG or WebP
-     fx       { rgba, w, h, params, cutout }        -> { rgba }   the photo-editor effects (imgfx.js) away from the page's thread
+     fx       { rgba, w, h, params, cutout, rm }    -> { rgba }   the photo-editor effects (imgfx.js) and the text remover (dta-ink.js, rm = removal list) away from the page's thread
    JPEG and PNG pictures go through the codecs of this engine (a 100 megapixel photo needs memory for the result only). Other formats (WebP, GIF,
    BMP, AVIF, HEIC) are opened by the browser at the reduced size. Every limit below is a guess from the device's memory, passed in as args.limits. */
 (function (root) {
@@ -406,11 +406,15 @@
 
   /* ---------- fx: the editor's effects (imgfx.js) ---------- */
   async function fxOp(a, C) {
-    if (!root.DTAfx && root.DTA_loadFx) root.DTA_loadFx();
-    var F = root.DTAfx; if (!F) throw err("needpage", "the effects engine is not loaded here");
+    var rm = a.rm && a.rm.length ? a.rm : null, needFx = !rm || !!a.cutout || !!a.params;
+    if (needFx && !root.DTAfx && root.DTA_loadFx) root.DTA_loadFx();
+    var F = root.DTAfx; if (needFx && !F) throw err("needpage", "the effects engine is not loaded here");
+    if (rm && !root.DTAink && root.DTA_loadInk) root.DTA_loadInk();
+    var K = root.DTAink; if (rm && !K) throw err("needpage", "the text remover is not loaded here");
     var d = a.rgba instanceof ArrayBuffer ? new Uint8ClampedArray(a.rgba) : a.rgba, id = { width: a.w, height: a.h, data: d };
     if (!(a.w >= 1 && a.h >= 1) || d.length < a.w * a.h * 4) throw err("input", "pixels do not match the size");
     C.progress(0.05); await pause(C);
+    if (rm) { K.removeRegions(id, rm, null); C.progress(0.3); await pause(C); }
     if (a.cutout) F.cutout(id, a.cutout);
     C.progress(0.4); await pause(C);
     if (a.params) F.process(id, a.params);

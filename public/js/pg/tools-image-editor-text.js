@@ -342,7 +342,44 @@ export function initTextTools(env) {
     [].forEach.call($("tt-nd").children, function (b) {
       var d = b.dataset.d.split(",").map(Number);
       b.addEventListener("pointerdown", function (e) { if (e.button) return; e.preventDefault(); stop(); nudge(d[0], d[1]); t1 = setTimeout(function () { t2 = setInterval(function () { nudge(d[0], d[1], true); }, 70); }, 380); });
-/* @@GAP250-289@@ */
+      ["pointerup", "pointercancel", "pointerleave", "blur"].forEach(function (ev) { b.addEventListener(ev, stop); });
+      b.addEventListener("click", function (e) { if (e.detail === 0) { nudge(d[0], d[1]); env.commit(); } });   /* Enter or Space on a focused button */
+    });
+    /* arrow keys move the chosen layer while its name is focused (hold Shift for bigger steps) */
+    var kt = 0, KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    $("tt-list").addEventListener("keydown", function (e) {
+      var d = KEYS[e.key]; if (!d || !curL()) return;
+      e.preventDefault(); nudge(d[0], d[1], e.shiftKey); clearTimeout(kt); kt = setTimeout(function () { env.commit(); }, 450);
+    });
+  })();
+
+  /* ---------- what the remover did ---------- */
+  function updRs() {
+    var el = $("tt-rs"), n = rms().length; if (!el) return;
+    el.textContent = !n ? L("Nothing cleaned yet.", "अभी कुछ साफ़ नहीं किया गया।")
+      : L(n + (n === 1 ? " area" : " areas") + " cleaned. The paper or background was filled back in.", n === 1 ? "1 हिस्सा साफ़ किया गया। कागज़ या बैकग्राउंड वापस भर दिया गया।" : n + " हिस्से साफ़ किए गए। कागज़ या बैकग्राउंड वापस भर दिया गया।");
+  }
+
+  /* ---------- the person's handwritings (profiles), kept on this device ---------- */
+  function curProf() { return cur && profs[cur] ? profs[cur] : null; }
+  function saveCur() { try { localStorage.setItem("dta_ink_cur", cur || ""); } catch (e) { /* private mode */ } }
+  function newProf() {
+    var id = "h" + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36), P = hw.newProfile(id, L("My handwriting ", "मेरी हैंडराइटिंग ") + (Object.keys(profs).length + 1));
+    profs[id] = P; cur = id; saveCur(); hw.store.put(P); return P;
+  }
+  function hasLetters(P) { return !!P && (Object.keys(P.glyphs).some(function (k) { return P.glyphs[k].length; }) || Object.keys(P.words).length > 0); }
+  function learnedChars(P) { return Object.keys(P.glyphs).filter(function (k) { return P.glyphs[k].length; }).sort(); }
+  function refreshProfs() {
+    var s = $("tt-pr"), ids = Object.keys(profs).sort(function (a, b) { return (profs[a].t || 0) - (profs[b].t || 0); });
+    s.textContent = "";
+    if (!ids.length) { opt(s, "", L("None taught yet", "अभी कोई नहीं सिखाई")); s.disabled = true; }
+    else { ids.forEach(function (id) { opt(s, id, profs[id].name + " (" + learnedChars(profs[id]).length + ")"); }); s.disabled = false; s.value = cur; }
+    $("tt-pd").disabled = !curProf();
+    var sp = $("tt-pd").firstElementChild; if (sp && !forgetT) sp.textContent = L("Forget", "भुलाएं");
+  }
+  /* the letters taught so far, each drawn small in the person's own ink; tap one to forget it */
+  function renderGal() {
+    var P = curProf(), box = $("tt-gal"); box.textContent = "";
     if (!P || !hw) { $("tt-cnt").textContent = "0"; return; }
     var chars = learnedChars(P), words = Object.keys(P.words); $("tt-cnt").textContent = chars.length + (words.length ? " + " + words.length + " " + L("words", "शब्द") : "");
     chars.concat(words).forEach(function (t) {

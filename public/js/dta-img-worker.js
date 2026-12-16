@@ -4,6 +4,8 @@
 importScripts("/js/dta-img.js", "/js/dta-img-jpeg.js", "/js/dta-img-jpegenc.js", "/js/dta-img-png.js", "/js/dta-img-ops.js");
 /* the editor's pixel effects are only needed for fx jobs, so they are loaded the first time one arrives */
 self.DTA_loadFx = function () { if (!self.DTAfx) importScripts("/js/imgfx.js"); };
+/* the text remover (the editor's Text tools) is loaded the first time a job asks for text to be taken away */
+self.DTA_loadInk = function () { if (!self.DTAink) importScripts("/js/dta-ink.js"); };
 var jobs = new Map();
 self.onmessage = function (ev) {
   var m = ev.data; if (!m) return;
