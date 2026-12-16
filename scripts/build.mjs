@@ -420,14 +420,14 @@ function buildSite() {
   // Precache only the small app shell. Tool/category/blog pages are cached the first time you open them,
   // so installing the worker never floods a slow phone connection.
   const pre = files.map((f) => "/" + path.relative(PUB, f).split(path.sep).join("/"))
-    .filter((u) => !u.startsWith("/js/vendor/") && !/^\/(tools|category|blog)\//.test(u) && !/\.(txt|xml)$/.test(u) && u !== "/og.png" && !/^\/(about|contact|privacy|terms|settings)\.html$/.test(u))
+    .filter((u) => !u.startsWith("/js/vendor/") && !u.startsWith("/fonts/hand/") && !/^\/(tools|category|blog)\//.test(u) && !/\.(txt|xml)$/.test(u) && u !== "/og.png" && !/^\/(about|contact|privacy|terms|settings)\.html$/.test(u))
     .map((u) => (u === "/index.html" ? "/" : u === "/share.html" ? "/share" : u)); /* pages are cached under their clean address */
   /* "Download for offline": every page and library that was left out of the install-time shell, with a short hash and size,
      so the worker can fetch them in the background, keep unchanged files across updates, and report progress. */
   const MAN = {};
   for (const f of files) {
     const u = "/" + path.relative(PUB, f).split(path.sep).join("/");
-    if (!((/^\/(tools|category|blog)\/.+\.html$/.test(u)) || /^\/(about|contact|privacy|terms|settings)\.html$/.test(u) || u.startsWith("/js/vendor/"))) continue;
+    if (!((/^\/(tools|category|blog)\/.+\.html$/.test(u)) || /^\/(about|contact|privacy|terms|settings)\.html$/.test(u) || u.startsWith("/js/vendor/") || (u.startsWith("/fonts/hand/") && u.endsWith(".woff2")))) continue;
     const key = u.endsWith("/index.html") ? u.slice(0, -10) : u.endsWith(".html") ? u.slice(0, -5) : u;
     const buf = fs.readFileSync(f);
     MAN[key] = [crypto.createHash("sha1").update(buf).digest("hex").slice(0, 8), buf.length];

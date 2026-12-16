@@ -233,14 +233,14 @@ $("f").addEventListener("change",async function(){
 /* the pixel effects run in the image worker, so a big export does not freeze the page and can be cancelled */
 async function fxPass(cv,o,onP){
  var w=cv.width,h=cv.height,buf=DTAimgJob.pixelsOf(cv);
- job=DTAimgJob.run("fx",{rgba:buf,w:w,h:h,params:o.params||null,cutout:o.cutout||null},{transfer:[buf],onProgress:onP});
+ job=DTAimgJob.run("fx",{rgba:buf,w:w,h:h,params:o.params||null,cutout:o.cutout||null,rm:o.rm||null},{transfer:[buf],onProgress:onP});
  var r=await job;job=null;
  cv.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(r.rgba),w,h),0,0);
 }
 async function exportBlob(fm,q,onP){
  var t=transformed(0),c=S.crop,W=t.width,H=t.height,P=function(a,b){return onP?function(f){onP(a+f*(b-a))}:null};
  if(S.rm&&S.rm.length)await fxPass(t,{rm:S.rm},P(0,.15));
- if(TX.hasBl())TX.draw(t.getContext("2d"),W,H,0);
+ if(TX.hasBl()){var tc=t.getContext("2d");tc.setTransform(1,0,0,1,0,0);TX.draw(tc,W,H,0)}   /* the turn used to draw the photo is still set on this canvas */
  if(S.rb.on)await fxPass(t,{cutout:S.rb},P(.15,.3));
  var sx=Math.round(c.x*W),sy=Math.round(c.y*H),sw=Math.max(1,Math.min(W-sx,Math.round(c.w*W))),sh=Math.max(1,Math.min(H-sy,Math.round(c.h*H)));
  var mx=+$("mx").value||0,k=mx>0?Math.min(1,mx/Math.max(sw,sh)):1,dw=Math.max(1,Math.round(sw*k)),dh=Math.max(1,Math.round(sh*k));
