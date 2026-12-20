@@ -118,7 +118,7 @@
     "image-compress": "image compress reduce size kb mb smaller shrink",
     "image-resize": "image resize dimensions pixels cm inch width height passport size form",
     "image-convert": "image convert format jpg png webp watermark",
-    "image-editor": "image edit crop rotate flip filter brightness contrast curves retouch blur background delete draw text sticker frame hide",
+    "image-editor": "image edit crop rotate flip filter brightness contrast curves retouch blur background delete draw text sticker frame hide remove text erase text delete text add text handwriting handwritten write in my handwriting change word",
     "qr-code": "qr code generate barcode link wifi upi",
     "word-counter": "word count characters sentences reading time text",
     "case-converter": "case upper lower title capital sentence text convert",
