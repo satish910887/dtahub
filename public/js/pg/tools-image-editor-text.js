@@ -159,7 +159,7 @@ export function initTextTools(env) {
     }
     for (i = ls.length - 1; i >= 0; i--) {
       if (ls[i].t && hit(ls[i], px, py, W, H, 8 * k)) {
-        pick(i); drag = { m: "mv", i: i, dx: p.fx - ls[i].x, dy: p.fy - ls[i].y }; if (ls[i].bl) dragIdx = i; capture(e); env.schedule(); return;
+        pick(i); drag = { m: "mv", i: i, dx: p.fx - ls[i].x, dy: p.fy - ls[i].y, x0: ls[i].x, y0: ls[i].y }; if (ls[i].bl) dragIdx = i; capture(e); env.schedule(); return;
       }
     }
     if (sel >= 0) pick(-1);
@@ -197,7 +197,17 @@ export function initTextTools(env) {
     env.schedule(); env.commit(); syncProps();
   }
   wrap.addEventListener("pointerdown", down); wrap.addEventListener("pointermove", move);
-  wrap.addEventListener("pointerup", up); wrap.addEventListener("pointercancel", up);
+  /* a second finger (zoom) or the browser took the touch over: put things back and drop what was half drawn */
+  function cancel() {
+    if (!drag) return;
+    var d = drag, l = layers()[d.i]; drag = null; dragIdx = -1;
+    if (d.m === "mv" && l && d.x0 != null) { l.x = d.x0; l.y = d.y0; }
+    else if (d.m === "rot" && l) { l.s = d.s0; l.r = d.r0; }
+    else if (d.m === "rem") pend = null;
+    else if (d.m === "sel") hsel = null;
+    env.schedule();
+  }
+  wrap.addEventListener("pointerup", up); wrap.addEventListener("pointercancel", cancel);
 
   /* a colour taken from the photo itself (average of a few pixels) */
   function eyedrop(fx, fy) {

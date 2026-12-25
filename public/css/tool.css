@@ -90,3 +90,34 @@
   body:has(.tw.wide) .ast-fab .ast-fl{display:none}
   body:has(.tw.wide) .ast-fab{min-width:50px;height:50px;padding:0 14px;right:12px}
 }
+
+/* zoom: the bar above a picture or page, the scrolling stage, and the page zoom buttons */
+.dz-bar{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:8px 0;flex-wrap:wrap}
+.dz-b,.dz-v{display:inline-flex;align-items:center;justify-content:center;height:40px;min-width:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font:inherit;font-weight:700;font-size:1.1rem;line-height:1;cursor:pointer}
+.dz-v{min-width:68px;font-size:.88rem;font-variant-numeric:tabular-nums}
+.dz-b:hover,.dz-v:hover{border-color:var(--violet)}
+.dz-b:focus-visible,.dz-v:focus-visible,.dz-st:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.dz-b:disabled{opacity:.4;cursor:default}
+.dz-b[aria-pressed="true"]{background:rgb(var(--a2r)/.18);border-color:var(--violet)}
+.dz-sticky{position:sticky;top:68px;z-index:6;padding:6px 8px;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);width:fit-content;margin-left:auto}
+.dz-free{touch-action:pan-y}
+.dz-st.dz-on{overflow:auto;max-height:var(--dz-h,72vh);max-height:var(--dz-h,72dvh)}
+.dz-st.dz-on.dz-sz{display:flex}
+.dz-st.dz-on.dz-nomh{max-height:none}
+.dz-st.dz-free.dz-on{touch-action:pan-x pan-y;cursor:grab}
+.dz-st.dz-hand,.dz-st.dz-hand *{cursor:grab!important}
+.dz-st.dz-hand{touch-action:none}
+.dz-st.dz-pan,.dz-st.dz-pan *{cursor:grabbing!important}
+.dz-t{max-width:none!important;max-height:none!important;flex:none!important;margin:auto!important}
+.dz-t canvas,.dz-t img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}
+.tool-acts{flex-wrap:wrap}
+.pzg{display:inline-flex;align-items:center;gap:6px;margin-inline-start:auto}
+.pzl{font-size:.85rem;color:var(--muted);font-weight:600}
+.pzg .btn{min-height:40px;padding:8px 12px}
+.pzb{min-width:44px;font-size:1.15rem;font-weight:700;line-height:1}
+.pzv{min-width:68px;font-variant-numeric:tabular-nums}
+body[data-page="tool"]:not([data-pz="0"]) main{zoom:var(--pz,1)}
+.tw.wide .ie-stage{--dz-h:calc(100vh - 250px)}
+#pages.dz-on{align-items:flex-start}
+#pages.dz-on .fpg{max-width:none;margin-left:auto;margin-right:auto}
+#pages.dz-on .fpg:not(.dt){touch-action:pan-x pan-y}

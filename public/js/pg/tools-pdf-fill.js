@@ -1,4 +1,4 @@
-var doc=null,file=null,tool=null,items=[],sel=null,ink="#111111",sigData=null,uid=0,PG=[],IM={},FV={},FD={},hist=[],hp=-1,hasForm=false;
+var BASEW=0,ZM=null,doc=null,file=null,tool=null,items=[],sel=null,ink="#111111",sigData=null,uid=0,PG=[],IM={},FV={},FD={},hist=[],hp=-1,hasForm=false;
 var DRAG={hl:1,white:1,redact:1,box:1,oval:1,line:1,arrow:1,pen:1},SHAPE={hl:1,white:1,redact:1,box:1,oval:1},LINEY={line:1,arrow:1,pen:1},TXT={text:1,date:1,stamp:1};
 function msg(id,t){var e=$(id);e.hidden=!t;if(t)e.textContent=t}
 var SHOWN=2000,ioNear=null,ioFar=null; /* pages laid out in the editor (the rest of a very long file stays in the PDF as it is) */
@@ -11,7 +11,8 @@ $("f").addEventListener("change",async function(){
   var nd=await DTApdfJob.view(f),prev=doc;doc=nd;file=f;if(prev){try{prev.destroy()}catch(e){}}
   if(ioNear){ioNear.disconnect();ioFar.disconnect()}
   items=[];sel=null;PG=[];FV={};FD={};hist=[];hp=-1;$("pages").textContent="";
-  var maxW=Math.min(820,Math.max(260,($("pages").parentNode.clientWidth||340)-4));
+  $("ctl").hidden=false; /* shown first so the page width below can be measured (it was 0 while hidden, so pages came out too narrow on a computer and too wide on a phone) */
+  var maxW=baseW();BASEW=maxW;if(ZM)ZM.fit();
   /* a page is painted when it is near the screen and its picture is released when it is far away, so memory stays small however long the file is */
   ioNear=new IntersectionObserver(function(es){es.forEach(function(e){var i=+e.target.dataset.i,g=PG[i];if(!g)return;g.near=e.isIntersecting;if(e.isIntersecting)draw(i);else stopDraw(g)})},{rootMargin:"600px"});
   ioFar=new IntersectionObserver(function(es){es.forEach(function(e){var g=PG[+e.target.dataset.i];if(!g)return;g.far=!e.isIntersecting;if(g.far)free(g)})},{rootMargin:"3000px"});
@@ -33,18 +34,21 @@ $("f").addEventListener("change",async function(){
  }
 });
 async function draw(i){
- var g=PG[i];if(!g||g.done||g.busy)return;g.busy=1;
+ var g=PG[i];if(!g||(g.done&&!g.stale)||g.busy)return;g.busy=1;
+ var old=g.stale&&g.canvas?g.canvas:null;g.stale=0; /* zoomed: the old picture stays (stretched) until the sharper one is ready */
  var dpr=Math.min(2,window.devicePixelRatio||1),vp=g.page.getViewport({scale:g.scale*dpr}),c=document.createElement("canvas");
  c.width=Math.round(vp.width);c.height=Math.round(vp.height);c.style.width="100%";c.style.height="100%";c.style.display="block";
- g.el.insertBefore(c,g.el.firstChild);g.canvas=c;
+ if(!old){g.el.insertBefore(c,g.el.firstChild);g.canvas=c}
  var task=g.page.render({canvasContext:c.getContext("2d"),viewport:vp,annotationMode:2});g.task=task;
- try{await task.promise;g.done=1}catch(e){ /* cancelled (the page was scrolled away) or could not be painted: it is tried again when it comes back */ c.width=c.height=0;c.remove();if(g.canvas===c)g.canvas=null}
+ try{await task.promise;g.done=1;g.rt=0;if(old){old.width=old.height=0;old.remove();g.el.insertBefore(c,g.el.firstChild);g.canvas=c}}
+ catch(e){ /* cancelled (the page was scrolled away or zoomed again) or could not be painted: it is tried again when it comes back */ c.width=c.height=0;c.remove();if(old)g.stale=1;else if(g.canvas===c)g.canvas=null}
  g.task=null;g.busy=0;
  if(g.done&&hasForm&&!g.wd){g.wd=1;widgets(g,i)}
  if(g.done&&!g.near&&g.far)free(g);
+ else if(g.stale&&g.near&&(g.rt=(g.rt||0)+1)<4)draw(i);
 }
 function stopDraw(g){if(g&&g.task){try{g.task.cancel()}catch(e){}}}
-function free(g){if(!g||g.busy||!g.canvas)return;g.canvas.width=g.canvas.height=0;g.canvas.remove();g.canvas=null;g.done=0}
+function free(g){if(!g||g.busy||!g.canvas)return;g.canvas.width=g.canvas.height=0;g.canvas.remove();g.canvas=null;g.done=0;g.stale=0}
 /* ---------- on-page form fields ---------- */
 async function widgets(g,pi){
  var an;try{an=await g.page.getAnnotations({intent:"display"})}catch(e){return}
@@ -315,3 +319,29 @@ $("go").onclick=async function(){
  ui.end();b.disabled=false;b.textContent=old;
 };
 setTool(null);
+
+/* ---------- zoom ---------- */
+function baseW(){return Math.min(820,Math.max(260,($("pages").parentNode.clientWidth||340)-4))}
+/* the page boxes get the new size at once (the old picture is stretched), everything laid on them follows; the sharp picture is painted when the zoom has settled */
+function zoomLayout(z){
+ if(!PG.length)return;
+ if(z<=1)BASEW=baseW();
+ var w=Math.round(BASEW*z);
+ PG.forEach(function(g){
+  g.scale=w/g.w;g.el.style.width=w+"px";g.el.style.height=Math.round(g.h*g.scale)+"px";
+  g.el.querySelectorAll(".fw").forEach(function(x){x.remove()});g.wd=0; /* form boxes are put back once the page is painted again */
+ });
+ items.forEach(function(it){mount(it)});
+}
+function zoomPaint(){
+ PG.forEach(function(g,i){if(!g.canvas)return;g.stale=1;g.rt=0;if(g.near){stopDraw(g);draw(i)}});
+}
+function zoomFocus(cx,cy){
+ var t=document.elementFromPoint(cx,cy),el=t&&t.closest&&t.closest(".fpg");
+ if(!el){var best=1e9;PG.forEach(function(g){var r=g.el.getBoundingClientRect(),d=Math.abs((r.top+r.bottom)/2-cy);if(r.bottom>0&&r.top<window.innerHeight&&d<best){best=d;el=g.el}})}
+ if(!el)return function(){};
+ var r=el.getBoundingClientRect(),u=(cx-r.left)/(r.width||1),v=(cy-r.top)/(r.height||1);
+ return function(){var q=el.getBoundingClientRect();$("pages").scrollLeft+=q.left+u*q.width-cx;window.scrollBy(0,q.top+v*q.height-cy)};
+}
+if(window.DTAzoom)ZM=DTAzoom.create({stage:$("pages"),target:$("pages"),apply:zoomLayout,focus:zoomFocus,noMaxH:true,sticky:true,hand:true,max:4,levels:[1,1.25,1.5,2,3,4],name:L("pages","पन्ने"),
+ onChange:function(z,fin){if(fin)zoomPaint()}});

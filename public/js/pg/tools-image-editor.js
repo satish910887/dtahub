@@ -1,5 +1,5 @@
 import { initTextTools } from "./tools-image-editor-text.js";
-var PI=Math.PI,im=null,file=null,job=null,S=null,hist=[],hp=-1,base=null,bk="",cmp=false,pc=null,pk="",tool="";
+var PI=Math.PI,im=null,file=null,job=null,S=null,hist=[],hp=-1,base=null,bk="",cmp=false,pc=null,pk="",tool="",PV=900,ZM=null;
 function fresh(){return{rot:0,fx:1,fy:1,ang:0,crop:{x:0,y:0,w:1,h:1},ratio:0,gr:0,se:0,iv:0,flt:"none",
  v:{ex:0,br:0,co:0,hl:0,sh:0,sa:0,vi:0,tp:0,ti:0,cl:0,bl:0,sp:0,pz:0,vg:0,gn:0,lo:0,hi:255},
  t:{t:"",sz:8,op:90,co:"#ffffff",pos:"br",ol:1,fo:"sans"},ann:[],tl:[],rm:[],
@@ -44,7 +44,7 @@ function commit(){var j=snap();if(hist[hp]===j)return;hist=hist.slice(0,hp+1);hi
 function btns(){$("undo").disabled=hp<=0;$("redo").disabled=hp>=hist.length-1}
 function go(i){hp=i;S=JSON.parse(hist[hp]);syncUI();schedule();btns()}
 $("undo").onclick=function(){if(hp>0)go(hp-1)};$("redo").onclick=function(){if(hp<hist.length-1)go(hp+1)};
-$("rs").onclick=function(){S=fresh();TX.reset();syncUI();schedule();commit()};
+$("rs").onclick=function(){S=fresh();TX.reset();if(ZM)ZM.fit();syncUI();schedule();commit()};
 function syncUI(){
  SL.adj.forEach(function(a){$("s_"+a[0]).value=S.v[a[0]];$("n_"+a[0]).textContent=S.v[a[0]]});
  SL.fx.forEach(function(a){$("s_"+a[0]).value=S.v[a[0]];$("n_"+a[0]).textContent=S.v[a[0]]});
@@ -141,7 +141,7 @@ function schedule(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render)}
 function render(){
  if(!im)return;
  var key=S.rot+"|"+S.fx+"|"+S.fy+"|"+S.ang;
- if(key!==bk){base=transformed(900);bk=key;pk="";if(S.ratio)fitRatio();placeCrop()}
+ if(key!==bk){base=transformed(PV);bk=key;pk="";if(S.ratio)fitRatio();placeCrop()}
  var cv=$("cv"),x=cv.getContext("2d");cv.width=base.width;cv.height=base.height;
  var pkey=key+JSON.stringify(params())+JSON.stringify(S.rb)+"|"+TX.key();
  if(pkey!==pk){pc=pc||document.createElement("canvas");pc.width=base.width;pc.height=base.height;var px=pc.getContext("2d");px.clearRect(0,0,pc.width,pc.height);px.drawImage(base,0,0);var id=px.getImageData(0,0,pc.width,pc.height);
@@ -177,7 +177,7 @@ function placeCrop(){
   if(h){var ax=h[1]==="w"?c.x+c.w:c.x,ay=h[0]==="n"?c.y+c.h:c.y;drag={m:"r",ax:ax,ay:ay}}
   else if(e.target.id==="cbx"){drag={m:"m",ox:p.x-c.x,oy:p.y-c.y}}
   else return;
-  wrap.setPointerCapture&&wrap.setPointerCapture(e.pointerId);e.preventDefault();
+  drag.c0={x:c.x,y:c.y,w:c.w,h:c.h};wrap.setPointerCapture&&wrap.setPointerCapture(e.pointerId);e.preventDefault();
  }
  function move(e){
   if(!drag)return;var p=frac(e),c=S.crop;
@@ -192,7 +192,8 @@ function placeCrop(){
   placeCrop();schedule();
  }
  function up(){if(drag){drag=null;commit()}}
- wrap.addEventListener("pointerdown",down);wrap.addEventListener("pointermove",move);wrap.addEventListener("pointerup",up);wrap.addEventListener("pointercancel",up);
+ function cancel(){if(drag){var o=drag.c0;drag=null;S.crop={x:o.x,y:o.y,w:o.w,h:o.h};placeCrop();schedule()}}
+ wrap.addEventListener("pointerdown",down);wrap.addEventListener("pointermove",move);wrap.addEventListener("pointerup",up);wrap.addEventListener("pointercancel",cancel);
 })();
 /* ---------- controls ---------- */
 document.querySelectorAll(".ie-tabs .chip").forEach(function(b){b.onclick=function(){
@@ -227,7 +228,7 @@ $("f").addEventListener("change",async function(){
  job=null;u.end();
  if(bad){if(bad.name==="Cancelled")return;$("ctl").hidden=true;$("err").hidden=false;$("err").textContent=DTAimgJob.explain(bad,"This file could not be read as an image.","यह फाइल इमेज की तरह नहीं खुली।");return}
  var c=DTAimgJob.toCanvas(r);
- im={naturalWidth:c.width,naturalHeight:c.height,el:c};file=f;S=fresh();TX.reset();bk="";hist=[];hp=-1;$("ctl").hidden=false;$("dt").textContent=f.name;
+ im={naturalWidth:c.width,naturalHeight:c.height,el:c};file=f;S=fresh();TX.reset();if(ZM)ZM.fit();bk="";hist=[];hp=-1;$("ctl").hidden=false;$("dt").textContent=f.name;
  showInfo(r,f);$("fm").value=r.type==="jpeg"?"image/jpeg":r.type==="webp"?"image/webp":"image/png";render();syncUI();commit();
 });
 /* the pixel effects run in the image worker, so a big export does not freeze the page and can be cancelled */
@@ -296,7 +297,7 @@ if(navigator.clipboard&&window.ClipboardItem){$("cp").hidden=false;$("cp").oncli
  function up(){if(!cur)return;var c=cur;cur=null;
   var tiny=c.k==="pen"?false:c.k==="arrow"?Math.hypot(c.x2-c.x,c.y2-c.y)<.01:Math.abs(c.w2)<.01||Math.abs(c.h2)<.01;
   if(tiny)S.ann.pop();schedule();commit()}
- wrap.addEventListener("pointerup",up);wrap.addEventListener("pointercancel",up);
+ wrap.addEventListener("pointerup",up);wrap.addEventListener("pointercancel",function(){if(!cur)return;S.ann.pop();cur=null;schedule()});
  $("alast").onclick=function(){if(S.ann.length){S.ann.pop();schedule();commit()}};
  $("aclr").onclick=function(){if(S.ann.length){S.ann=[];schedule();commit()}};
  document.addEventListener("keydown",function(e){
@@ -379,7 +380,7 @@ function syncPro(){
   schedule();
  });
  function up(){if(cur){cur=null;schedule();commit()}}
- wrap.addEventListener("pointerup",up);wrap.addEventListener("pointercancel",up);
+ wrap.addEventListener("pointerup",up);wrap.addEventListener("pointercancel",function(){if(!cur)return;if(cur!=="f")S.rt.pop();cur=null;schedule()});
  $("rlast").onclick=function(){if(S.rt.length){S.rt.pop();schedule();commit()}};
  $("rclr").onclick=function(){if(S.rt.length){S.rt=[];schedule();commit()}};
 })();
@@ -405,3 +406,17 @@ $("tfo").onchange=function(){S.t.fo=$("tfo").value;schedule();commit()};
 "😀 😍 😎 🔥 ⭐ ❤️ 👍 🎉 ✅ ❌ 📍 💯".split(" ").forEach(function(e){var b=document.createElement("button");b.type="button";b.className="chip";b.textContent=e;b.setAttribute("aria-label","Sticker "+e);
  b.onclick=function(){$("atx").value=e;var t=document.querySelector('#atools [data-tool=text]');if(tool!=="text")t.click();$("atx").value=e};$("stk").appendChild(b)});
 document.addEventListener("langchange",function(){schedule()});
+
+/* ---------- zoom ---------- */
+/* The preview is drawn PV pixels wide at most. Zooming in makes the picture bigger on screen, so once the zoom settles the preview is drawn
+   again with more pixels (up to a limit the device can hold) and stays sharp. */
+(function(){
+ if(!window.DTAzoom)return;
+ var mem=navigator.deviceMemory||4,cap=mem>=6?2400:mem>=3?1800:1300;
+ ZM=DTAzoom.create({stage:document.querySelector(".ie-stage"),target:$("cmpw"),hand:true,name:L("picture","तस्वीर"),
+  onChange:function(z,fin){
+   if(!fin)return;
+   var w=z<=1?900:Math.min(cap,Math.round(900*Math.min(z,4)));
+   if(w!==PV){PV=w;bk="";schedule()}
+  }});
+})();

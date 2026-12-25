@@ -95,7 +95,7 @@ ${m.noindex ? '<meta name="robots" content="noindex">' : `<meta name="robots" co
 <meta name="theme-color" content="#f4f7fe">
 <meta name="google-site-verification" content="pVzOBFgeCkMA5nz0v4wBgB06biWAj7AIt9ABl4Ha6D4">
 <link rel="icon" href="/favicon-v2.svg" type="image/svg+xml"><link rel="icon" href="/icons/dta2-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="/icons/dta2-180.png"><script>try{sessionStorage.getItem("dta_lg")?document.documentElement.classList.add("lg-seen"):sessionStorage.setItem("dta_lg","1")}catch(e){}</script><link rel="manifest" href="/manifest.webmanifest">
-<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);var ac=localStorage.getItem("accent");if(ac==="emerald"||ac==="rose")document.documentElement.setAttribute("data-accent",ac);if(localStorage.getItem("lang")==="hi")document.documentElement.lang="hi";if(localStorage.getItem("motion")==="off")document.documentElement.setAttribute("data-motion","off")}catch(e){}</script>
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);var ac=localStorage.getItem("accent");if(ac==="emerald"||ac==="rose")document.documentElement.setAttribute("data-accent",ac);if(localStorage.getItem("lang")==="hi")document.documentElement.lang="hi";if(localStorage.getItem("motion")==="off")document.documentElement.setAttribute("data-motion","off")}catch(e){}try{var pz=parseFloat(localStorage.getItem("dta_pz"));if(pz>=.8&&pz<=2){var pw=document.documentElement.clientWidth||innerWidth;document.documentElement.style.setProperty("--pz",String(Math.min(pz,pw<440?1.5:pw<720?1.75:2)))}}catch(e){}</script>
 <noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
 ${(m.jsonld || []).map(ld).join("\n")}`;
 }
@@ -105,7 +105,7 @@ function processPage(file, m, parts = {}) {
   let h = fs.readFileSync(file, "utf8");
   h = h.replace(/<title>[\s\S]*?<\/title>\s*/, "").replace(/<meta name="description"[^>]*>\s*/, "");
   h = block(h, "META", headBlock(m), (s, x) => s.replace("</head>", () => x + "\n</head>"));
-  h = h.replace(/<body[^>]*>/, () => `<body data-page="${m.type}"${m.toolId ? ` data-tool="${m.toolId}"` : ""}>`);
+  h = h.replace(/<body[^>]*>/, () => `<body data-page="${m.type}"${m.toolId ? ` data-tool="${m.toolId}"` : ""}${NOPZ.has(m.toolId) ? ' data-pz="0"' : ""}>`);
   h = block(h, "NAV", header(), (s, x) => s.replace(/<body[^>]*>/, (b) => b + "\n" + x));
   h = h.replace(/<main(?![^>]*\bid=)/, '<main id="main"');
   h = h.replace(/<b data-n="(tools|cats)">\d+<\/b>/g, (_, k) => `<b data-n="${k}">${k === "tools" ? D.TOOLS.length : D.CATS.length}</b>`);
@@ -115,6 +115,7 @@ function processPage(file, m, parts = {}) {
   h = block(h, "FOOT", footer(), (s, x) => s.replace(lastMain, () => "</main>\n" + x));
   h = h.replace(/<script src="\/js\/tools-data\.js"><\/script>\s*/g, "").replace('<script src="/js/tool.js"></script>', () => '<script src="/js/tools-data.js"></script>\n<script src="/js/tool.js"></script>');
   if (/src="\/js\/tool\.js"/.test(h) && !h.includes('src="/js/dta-core.js"')) h = h.replace(/<script( defer)? src="\/js\/tools-data\.js"><\/script>|<script( defer)? src="\/js\/tool\.js"><\/script>/, (m) => `<script${m.includes(" defer") ? " defer" : ""} src="/js/dta-core.js"></script>\n` + m);
+  if (parts.actions && /src="\/js\/tool\.js"/.test(h) && !h.includes('/js/dta-zoom.js')) h = h.replace(/<script( defer)? src="\/js\/tool\.js"><\/script>/, (m0, d) => m0 + `\n<script${d || ""} src="/js/dta-zoom.js"></script>`);
   if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== h) fs.writeFileSync(file, h);
 }
 
@@ -133,11 +134,18 @@ const PRIV = {
   gen: ["Everything runs in your browser. Nothing you enter is stored or sent.", "सब कुछ आपके ब्राउज़र में चलता है। आप जो डालते हैं वो सेव या भेजा नहीं जाता।"],
   calc: ["Calculations run in your browser. Nothing you enter is stored or sent.", "हिसाब आपके ब्राउज़र में होता है। आप जो डालते हैं वो सेव या भेजा नहीं जाता।"]
 };
+/* tools that have their own zoom on the picture or the PDF pages (a page zoom would fight with their touch handling) */
+const NOPZ = new Set(["image-editor", "pdf-fill", "doc-scanner", "pdf-organize"]);
+function zoomGroup(t) {
+  if (NOPZ.has(t.id)) return "";
+  return `<div class="pzg" role="group" data-label-en="Page zoom" data-label-hi="पेज ज़ूम" aria-label="Page zoom"><span class="pzl" aria-hidden="true">${bi("Zoom", "ज़ूम")}</span><button class="btn pzb" type="button" data-pzb="-1" data-label-en="Zoom out" data-label-hi="ज़ूम घटाएं" aria-label="Zoom out">\u2212</button><button class="btn pzv" type="button" data-pzb="0" data-pzv data-label-en="Back to 100 percent" data-label-hi="100 प्रतिशत पर वापस" aria-label="Back to 100 percent">100%</button><button class="btn pzb" type="button" data-pzb="1" data-label-en="Zoom in" data-label-hi="ज़ूम बढ़ाएं" aria-label="Zoom in">+</button></div>`;
+}
 function toolActions(t) {
   return `<div class="tool-acts">
  <button class="btn" type="button" data-fav="${t.id}" aria-pressed="false">${D.icon("star", 18)}<span class="n" data-en="Save" data-hi="सेव करें">Save</span><span class="y" data-en="Saved" data-hi="सेव हो गया">Saved</span></button>
  <button class="btn" type="button" data-share>${D.icon("share", 18)}${bi("Share", "शेयर")}</button>
  ${t.noReset ? "" : `<button class="btn" type="button" data-reset>${bi("Reset", "रीसेट")}</button>`}
+${zoomGroup(t)}
 </div>`;
 }
 function toolExtra(t) {
