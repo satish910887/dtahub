@@ -121,3 +121,19 @@ body[data-page="tool"]:not([data-pz="0"]) main{zoom:var(--pz,1)}
 #pages.dz-on{align-items:flex-start}
 #pages.dz-on .fpg{max-width:none;margin-left:auto;margin-right:auto}
 #pages.dz-on .fpg:not(.dt){touch-action:pan-x pan-y}
+/* full-screen viewer */
+html.dzl-open{overflow:hidden}
+.dzl{position:fixed;inset:0;z-index:3000;display:flex;flex-direction:column;background:rgba(8,10,18,.95);color:#fff}
+.dzl-top{display:flex;align-items:center;gap:10px;padding:8px 12px;flex-wrap:wrap}
+.dzl-t{flex:1;min-width:120px;font-weight:700;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dzl .dz-bar{margin:0}
+.dzl .dz-b,.dzl .dz-v,.dzl-x{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff}
+.dzl .dz-b:hover,.dzl .dz-v:hover,.dzl-x:hover{border-color:#fff}
+.dzl-x{height:40px;min-width:44px;border-radius:12px;font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer}
+.dzl-x:focus-visible,.dzl .dz-b:focus-visible,.dzl .dz-v:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.dzl-st{flex:1;min-height:0;display:flex;overflow:hidden;padding:0 8px 8px}
+.dzl-st>img,.dzl-st>canvas{display:block;margin:auto;max-width:100%;max-height:100%;background:#fff;box-shadow:0 10px 40px -10px rgba(0,0,0,.8)}
+.dzl .dz-st.dz-on{max-height:none;overflow:auto}
+.dzl-tap{cursor:zoom-in}
+#pg.pgrid{grid-template-columns:repeat(auto-fill,minmax(calc(118px*var(--k,1)),1fr))}
+#pg .pc .tb{height:calc(150px*var(--k,1))}

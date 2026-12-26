@@ -22,7 +22,7 @@ async function loadThumbs(f){
   pumpTok=t;thumbW=d.numPages>200?150:240;pump();
  }catch(e){}
 }
-var pumpTok=0,thumbW=240,pumping=false,pt=0;
+var pumpTok=0,thumbW=240,pumping=false,pt=0,TK=1;
 function near(card){var r=card.getBoundingClientRect(),h=window.innerHeight||800;return r.bottom>-h&&r.top<2*h}
 async function pump(){
  if(pumping||!pdoc)return;pumping=true;var t=pumpTok;
@@ -50,8 +50,8 @@ function fill(card){
  if(s<0){var b=document.createElement("div");b.className="bl";b.textContent=L("Blank","खाली");w.appendChild(b);w.style.transform=r?"rotate("+r+"deg)"+(r%180?" scale(.8)":""):"";return}
  if(!c){var ph=document.createElement("div");ph.className="bl";ph.textContent=s+1;w.appendChild(ph);return}
  var x=document.createElement("canvas");x.width=c.width;x.height=c.height;x.getContext("2d").drawImage(c,0,0);
- var d=fit(c.width,c.height,112,138);x.style.width=d[0]+"px";x.style.height=d[1]+"px";w.appendChild(x);
- var sc=r%180?Math.min(112/d[1],138/d[0],1):1;w.style.transform=r?"rotate("+r+"deg) scale("+sc+")":"";
+ var d=fit(c.width,c.height,112*TK,138*TK);x.style.width=d[0]+"px";x.style.height=d[1]+"px";w.appendChild(x);
+ var sc=r%180?Math.min(112*TK/d[1],138*TK/d[0],1):1;w.style.transform=r?"rotate("+r+"deg) scale("+sc+")":"";
 }
 function win(){var n=ents.length;if(n<=150)return[0,n];start=Math.max(0,Math.min(start,Math.floor((n-1)/WIN)*WIN));return[start,Math.min(n,start+WIN)]}
 function pager(w,n){
@@ -86,6 +86,7 @@ function draw(focus){
   c.addEventListener("dragover",function(ev){ev.preventDefault();c.classList.add("over")});
   c.addEventListener("dragleave",function(){c.classList.remove("over")});
   c.addEventListener("drop",function(ev){ev.preventDefault();var from=+ev.dataTransfer.getData("text/plain");if(isNaN(from)||from===i)return;chg(function(){var m=ents.splice(from,1)[0];ents.splice(i,0,m)})});
+  var tb=c.querySelector(".tb");if(e.s>=0){tb.classList.add("dzl-tap");tb.tabIndex=0;tb.setAttribute("role","button");tb.setAttribute("aria-label",L("View page ","पेज बड़ा देखें ")+(i+1));tb.onclick=function(){viewPage(ents[i],i)};tb.onkeydown=function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();viewPage(ents[i],i)}}}
   g.appendChild(c);fill(c);
  });
  if(focus){var cc=g.children[focus[0]-w[0]];if(cc){var bb=cc.querySelector('[data-k="'+focus[1]+'"]');if(bb&&!bb.disabled)bb.focus();else{var any=cc.querySelector("button:not(:disabled)");if(any)any.focus()}}}
@@ -135,3 +136,20 @@ $("gi").onclick=async function(){
  }catch(e){failed(e)}
  job=null;ui.end();done();
 };
+
+/* ---------- zoom ---------- */
+/* the bar makes the page boxes smaller or bigger (they were drawn big enough to stay sharp); tapping a page opens it full screen with a real zoom */
+if(window.DTAzoom)DTAzoom.create({stage:$("pg"),target:$("pg"),min:.7,max:1.8,levels:[.7,1,1.4,1.8],home:["Normal","सामान्य"],scroll:false,name:L("page size","पेज साइज़"),
+ apply:function(z){TK=z;$("pg").style.setProperty("--k",z);$("pg").querySelectorAll(".pc").forEach(fill)}});
+async function viewPage(e,i){
+ if(!e||e.s<0||!pdoc||!window.DTAzoom)return;
+ try{
+  var pg=await pdoc.getPage(e.s+1),rot=(pg.rotate+e.r)%360,v0=pg.getViewport({scale:1,rotation:rot}),have=0,c=document.createElement("canvas");
+  /* paint in a spare canvas and copy, so the picture never blinks while it is drawn again sharper */
+  var paint=async function(px){var k=px/Math.max(v0.width,v0.height),vp=pg.getViewport({scale:k,rotation:rot}),o=document.createElement("canvas");o.width=Math.max(1,Math.round(vp.width));o.height=Math.max(1,Math.round(vp.height));
+   await pg.render({canvasContext:o.getContext("2d"),viewport:vp}).promise;c.width=o.width;c.height=o.height;c.getContext("2d").drawImage(o,0,0);have=px};
+  await paint(1400);
+  DTAzoom.lightbox({canvas:c,title:L("Page ","पेज ")+(i+1),onClose:function(){if(pg.cleanup)pg.cleanup()},
+   onZoom:function(z,fin){if(!fin)return;var want=Math.min(4096,Math.round(1400*Math.max(1,Math.min(z,3))));if(want>have*1.2)paint(want).catch(function(){})}});
+ }catch(x){}
+}

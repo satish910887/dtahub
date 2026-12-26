@@ -7,7 +7,8 @@
    - size mode (default): the target gets a bigger CSS size inside the scrolling stage (the tool keeps working: its own pointer
      maths uses getBoundingClientRect, which follows the new size);
    - apply mode (o.apply): the tool lays itself out again for the new zoom (PDF pages are painted again at the new size).
-   o.onChange(z, final) tells the tool when to draw sharper (final = true once the zoom has settled). */
+   o.onChange(z, final) tells the tool when to draw sharper (final = true once the zoom has settled).
+   o.idle(e) lets a tool say that a press at that spot is not for it, so a drag there moves the picture (when zoomed). */
 (function (g) {
   "use strict";
   var LV = [1, 1.25, 1.5, 2, 3, 4, 6, 8];
@@ -34,7 +35,8 @@
     }
     /* ---- size mode ---- */
     function pics() { return /^(IMG|CANVAS)$/.test(target.tagName) ? [target] : [].slice.call(target.querySelectorAll("canvas,img")); }
-    function signature() { return pics().map(function (e) { return (e.naturalWidth || e.width || 0) + "x" + (e.naturalHeight || e.height || 0); }).join(","); }
+    /* what the picture is, not how many pixels it has: a sharper redraw of the same picture must not change the fit size */
+    function signature() { return pics().map(function (e) { var w = e.naturalWidth || e.width || 0, h = e.naturalHeight || e.height || 0; return (e.tagName === "IMG" ? e.currentSrc || e.src : "") + "|" + Math.round(w / (h || 1) * 200); }).join(","); }
     function extra() {
       var c = getComputedStyle(target);
       if (c.boxSizing === "border-box") return { w: 0, h: 0 };
@@ -60,14 +62,17 @@
       if (fit && z > 1) put();
     }
     function layout() {
-      if (o.apply) { o.apply(z); stage.classList.toggle("dz-on", z > 1); if (z > 1) stage.setAttribute("tabindex", "0"); else stage.removeAttribute("tabindex"); return; }
+      if (o.apply) { o.apply(z); if (o.scroll !== false) { stage.classList.toggle("dz-on", z > 1); if (z > 1) stage.setAttribute("tabindex", "0"); else stage.removeAttribute("tabindex"); } return; }
       if (!fit) measure();
       if (!fit) return;
       if (z > 1) put(); else plain();
     }
     function check() {
       raf = 0; if (dead || o.apply) return;
-      if (stage.offsetWidth !== lastW || signature() !== sig) measure();
+      if (z <= 1) { /* nothing is stretched: the picture shows its own size, so just compare it */
+        var r = target.getBoundingClientRect();
+        if (!fit || Math.abs(r.width - fit.w) > 1 || Math.abs(r.height - fit.h) > 1 || stage.offsetWidth !== lastW) measure();
+      } else if (stage.offsetWidth !== lastW || signature() !== sig) measure();
     }
     function queue() { if (!raf && !dead) raf = requestAnimationFrame(check); }
     /* ---- zoom ---- */
@@ -105,12 +110,12 @@
       bar.setAttribute("aria-label", T("Zoom", "ज़ूम") + nm);
       btn.out.setAttribute("aria-label", T("Zoom out", "ज़ूम घटाएं")); btn.out.title = T("Zoom out", "ज़ूम घटाएं");
       btn["in"].setAttribute("aria-label", T("Zoom in", "ज़ूम बढ़ाएं")); btn["in"].title = T("Zoom in", "ज़ूम बढ़ाएं");
-      btn.fit.title = T("Back to fit", "फिट पर वापस"); btn.fit.setAttribute("aria-label", z > 1 ? T("Back to fit. Now " + Math.round(z * 100) + " percent", "फिट पर वापस। अभी " + Math.round(z * 100) + " प्रतिशत") : T("Fit to screen", "स्क्रीन में फिट"));
+      btn.fit.title = o.home ? T("Back to normal size", "सामान्य साइज़ पर वापस") : T("Back to fit", "फिट पर वापस"); btn.fit.setAttribute("aria-label", Math.abs(z - 1) > 1e-3 ? T("Back to " + (o.home ? "normal size" : "fit") + ". Now " + Math.round(z * 100) + " percent", (o.home ? "सामान्य साइज़" : "फिट") + " पर वापस। अभी " + Math.round(z * 100) + " प्रतिशत") : (o.home ? T(o.home[0], o.home[1]) : T("Fit to screen", "स्क्रीन में फिट")));
       if (btn.hand) { btn.hand.setAttribute("aria-label", T("Move the picture", "तस्वीर खिसकाएं")); btn.hand.title = T("Move: drag to move the picture", "खिसकाएं: खींचकर तस्वीर खिसकाएं"); }
     }
     function ui() {
       if (!bar) return;
-      btn.fit.textContent = z > 1 ? Math.round(z * 100) + "%" : T("Fit", "फिट");
+      btn.fit.textContent = Math.abs(z - 1) > 1e-3 ? Math.round(z * 100) + "%" : o.home ? T(o.home[0], o.home[1]) : T("Fit", "फिट");
       btn.out.disabled = z <= min + 1e-3; btn["in"].disabled = z >= max - 1e-3;
       stage.classList.toggle("dz-hand", hand);
       if (btn.hand) btn.hand.setAttribute("aria-pressed", hand ? "true" : "false");
@@ -142,7 +147,7 @@
         ptrs[e.pointerId] = e;
         if (Object.keys(ptrs).length >= 2) { e.stopPropagation(); if (!gest) { gest = true; pan = null; cancelOthers(e.pointerId); } return; }
       }
-      var take = hand || (e.pointerType === "mouse" && e.button === 1) || (free && z > 1 && e.pointerType === "mouse" && e.button === 0 && !isCtl(e.target));
+      var take = hand || (e.pointerType === "mouse" && e.button === 1) || (free && z > 1 && e.pointerType === "mouse" && e.button === 0 && !isCtl(e.target)) || (o.idle && z > 1 && (e.pointerType !== "mouse" || e.button === 0) && o.idle(e));
       if (!take) return;
       pan = { id: e.pointerId, x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop };
       e.stopPropagation(); e.preventDefault(); stage.classList.add("dz-pan");
@@ -214,15 +219,85 @@
       destroy: function () { dead = true; clearTimeout(idle); off.forEach(function (f) { f(); }); if (ro) ro.disconnect(); if (mo) mo.disconnect(); z = 1; if (!o.apply) plain(); if (bar.parentNode) bar.parentNode.removeChild(bar); stage.classList.remove("dz-st", "dz-free", "dz-hand", "dz-pan", "dz-nomh"); }
     };
   }
-  /* a plain picture: put a stage around it and add the bar */
+  /* a plain picture: put a stage around it and add the bar. When the picture is hidden (the hidden attribute) its stage and bar go too,
+     and a new picture starts at Fit. */
   function wrap(el, o) {
     var st = document.createElement("div"); st.className = "dz-st dz-free";
     el.parentNode.insertBefore(st, el); st.appendChild(el);
     var c = {}; for (var k in o) c[k] = o[k];
     c.stage = st; c.target = el; c.free = true;
-    return create(c);
+    var ctl = create(c);
+    function vis() { st.hidden = ctl.bar.hidden = el.hidden; }
+    vis();
+    if (g.MutationObserver) new MutationObserver(vis).observe(el, { attributes: true, attributeFilter: ["hidden"] });
+    el.addEventListener("load", function () { if (ctl.get() > 1) ctl.fit(); });
+    return ctl;
   }
-  g.DTAzoom = { create: create, wrap: wrap, LV: LV };
+  /* a full-screen viewer for one picture: lightbox({src | canvas, title, rot}). Esc, the Close button or the phone's Back button close it. */
+  var openBox = null;
+  function lightbox(o) {
+    if (openBox) openBox();
+    var prev = document.activeElement, ov = document.createElement("div"), top = document.createElement("div"), ttl = document.createElement("span"),
+      bx = document.createElement("div"), x = document.createElement("button"), st = document.createElement("div"), pic, ctl, closed = false, pushed = false;
+    ov.className = "dzl"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", o.title || T("Preview", "प्रीव्यू"));
+    top.className = "dzl-top"; ttl.className = "dzl-t"; ttl.textContent = o.title || "";
+    x.type = "button"; x.className = "dzl-x"; x.textContent = "\u2715"; x.setAttribute("aria-label", T("Close preview", "प्रीव्यू बंद करें")); x.title = T("Close (Esc)", "बंद करें (Esc)");
+    st.className = "dzl-st";
+    top.appendChild(ttl); top.appendChild(bx); top.appendChild(x); ov.appendChild(top); ov.appendChild(st);
+    function turned(img) { /* a photo that was turned in the tool: draw it turned so it looks the same here */
+      var w = img.naturalWidth, h = img.naturalHeight, r = ((o.rot % 360) + 360) % 360, q = r === 90 || r === 270, k = Math.min(1, 4096 / Math.max(w, h)),
+        c = document.createElement("canvas"); c.width = Math.round((q ? h : w) * k); c.height = Math.round((q ? w : h) * k);
+      var cx = c.getContext("2d"); cx.translate(c.width / 2, c.height / 2); cx.rotate(r * Math.PI / 180); cx.drawImage(img, -w * k / 2, -h * k / 2, w * k, h * k); return c;
+    }
+    function start() {
+      if (closed) return;
+      st.appendChild(pic);
+      ctl = create({ stage: st, target: pic, free: true, bar: bx, max: o.max || 8, name: o.title, onChange: o.onZoom });
+      ctl.bar.classList.add("dz-inbox");
+    }
+    if (o.canvas) { pic = o.canvas; start(); }
+    else {
+      var im = new Image(); im.alt = o.title || "";
+      im.onload = function () { pic = o.rot ? turned(im) : im; start(); };
+      im.onerror = function () { if (o.fallback && im.src !== o.fallback) { im.src = o.fallback; } else { ttl.textContent = T("This picture could not be shown.", "यह तस्वीर नहीं दिख सकी।"); } };
+      im.src = o.src;
+    }
+    function close() {
+      if (closed) return; closed = true; openBox = null;
+      document.removeEventListener("keydown", key, true); g.removeEventListener("popstate", back);
+      if (ctl) ctl.destroy();
+      ov.parentNode && ov.parentNode.removeChild(ov);
+      document.documentElement.classList.remove("dzl-open");
+      if (pushed && history.state && history.state.dzl) { pushed = false; try { history.back(); } catch (e) { } }
+      if (prev && prev.focus) try { prev.focus(); } catch (e) { }
+      if (o.onClose) o.onClose();
+    }
+    function back() { pushed = false; close(); }
+    function key(e) {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (e.key === "Tab") { /* keep the focus inside the viewer */
+        var f = [].slice.call(ov.querySelectorAll("button:not(:disabled),[tabindex='0']"));
+        if (!f.length) return;
+        var i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
+      }
+    }
+    x.addEventListener("click", close);
+    document.addEventListener("keydown", key, true);
+    document.body.appendChild(ov); document.documentElement.classList.add("dzl-open");
+    try { history.pushState({ dzl: 1 }, ""); pushed = true; g.addEventListener("popstate", back); } catch (e) { }
+    x.focus(); openBox = close;
+    return { close: close };
+  }
+  /* pictures that are marked for zoom get it by themselves: img.pimg (the result picture of the image tools) and anything with data-zoom */
+  function auto() {
+    [].forEach.call(document.querySelectorAll("img.pimg,[data-zoom]"), function (e) {
+      if (e.__dz || !(e.tagName === "IMG" || e.tagName === "CANVAS")) return;
+      e.__dz = wrap(e, { name: e.getAttribute("data-zoom-name") || T("picture", "तस्वीर") });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", auto); else auto();
+  g.DTAzoom = { create: create, wrap: wrap, lightbox: lightbox, LV: LV };
 })(window);
 
 /* Page zoom for tool pages: the  -  100%  +  buttons in the actions row make the tool bigger or smaller (CSS zoom on <main>).

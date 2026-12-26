@@ -104,18 +104,19 @@ function render(p,maxSide){return rotated(look(warp(p.src,p.pts,maxSide),filt),p
 /* ---------- UI ---------- */
 function drawCorners(){
  var p=pages[cur];if(!p)return;
- var k=Math.min(1,Math.min(900,innerWidth-48)/p.src.width);cc.width=Math.round(p.src.width*k);cc.height=Math.round(p.src.height*k);
- cc.style.width=cc.width+"px";cx.drawImage(p.src,0,0,cc.width,cc.height);
+ var k=Math.min(1,Math.min(900,innerWidth-48)/p.src.width),bw=Math.round(p.src.width*k),K=Math.max(1,Math.min(ZK,2400/bw,p.src.width/bw)); /* K: more pixels when zoomed in, shown at the same size */
+ cc.width=Math.round(bw*K);cc.height=Math.round(p.src.height*k*K);
+ cc.style.width=bw+"px";cx.drawImage(p.src,0,0,cc.width,cc.height);
  cx.fillStyle="rgba(0,0,0,.45)";cx.fillRect(0,0,cc.width,cc.height);
  cx.save();cx.beginPath();p.pts.forEach(function(q,i){var X=q[0]*cc.width/p.src.width,Y=q[1]*cc.height/p.src.height;i?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.closePath();cx.clip();cx.drawImage(p.src,0,0,cc.width,cc.height);cx.restore();
  cx.beginPath();p.pts.forEach(function(q,i){var X=q[0]*cc.width/p.src.width,Y=q[1]*cc.height/p.src.height;i?cx.lineTo(X,Y):cx.moveTo(X,Y)});cx.closePath();cx.strokeStyle="#f2c969";cx.lineWidth=2;cx.stroke();
  p.pts.forEach(function(q,i){var X=q[0]*cc.width/p.src.width,Y=q[1]*cc.height/p.src.height;cx.beginPath();cx.arc(X,Y,13,0,7);cx.fillStyle="rgba(139,108,246,.85)";cx.fill();cx.strokeStyle="#fff";cx.lineWidth=2;cx.stroke()});
 }
-var pt=0;
+var pt=0,ZK=1,RK=1;
 function preview(){
  clearTimeout(pt);pt=setTimeout(function(){
   var p=pages[cur];if(!p)return;
-  var c=render(p,700);rc.width=c.width;rc.height=c.height;rx.drawImage(c,0,0);p.prev=c;thumbs();
+  var c=render(p,Math.round(700*RK));rc.width=c.width;rc.height=c.height;rx.drawImage(c,0,0);p.prev=c;thumbs();
  },60);
 }
 function thumbs(){
@@ -163,3 +164,15 @@ $("go").onclick=async function(){
 $("jpg").onclick=async function(){
  var p=pages[cur];if(!p)return;try{var bl=await toBlob(render(p,2400),+$("ql").value);saveBlob(bl,"scan-page-"+(cur+1)+".jpg")}catch(e){msg("err",L("Could not save.","सेव नहीं हो पाया।"))}
 };
+
+/* ---------- zoom ---------- */
+/* the corner picture and the result each get a zoom bar; when the zoom settles they are drawn again with more pixels so they stay sharp */
+(function(){
+ if(!window.DTAzoom)return;
+ var scw=cc.parentNode,st=document.createElement("div");scw.parentNode.insertBefore(st,scw);st.appendChild(scw);
+ DTAzoom.create({stage:st,target:scw,hand:true,max:6,levels:[1,1.5,2,3,4,6],name:L("corners","कोने"),
+  idle:function(e){var p=pages[cur];if(!p)return true;var q=pos(e),r=cc.getBoundingClientRect(),bd=44*p.src.width/r.width;return !p.pts.some(function(a){return Math.hypot(a[0]-q[0],a[1]-q[1])<bd})},
+  onChange:function(z,fin){if(!fin)return;var n=z<=1?1:Math.min(z,4);if(n!==ZK){ZK=n;drawCorners()}}});
+ DTAzoom.wrap(rc,{max:6,levels:[1,1.5,2,3,4,6],name:L("result","नतीजा"),
+  onChange:function(z,fin){if(!fin)return;var n=z<=1?1:Math.min(z,3);if(n!==RK){RK=n;preview()}}});
+})();
