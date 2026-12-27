@@ -49,3 +49,32 @@ remove text, learn and replace a handwritten word, undo and redo, save-versus-pr
 
 Known limits: letters taught from strongly joined cursive come out approximate, Devanagari is learned as whole words, and busy backgrounds are
 smoothed rather than rebuilt. Use it only on pictures you may edit, never to copy someone else's signature or to alter a document or record.
+
+## DTAzoom (own zoom engine)
+
+`public/js/dta-zoom.js` (`DTAzoom`, about 350 lines, original code). The build adds it to every tool page after `tool.js`. Two layers:
+
+1. **Zoom for a picture** (`DTAzoom.create`, `wrap`, `lightbox`). A bar with `-`, a percentage button (Fit or Normal) and `+`, and a Move button on editors.
+   Works with the buttons, `Ctrl` + wheel, two-finger pinch, double tap or double click, `+ - 0` keys and arrow keys on the focused area, and drag to move.
+   Two modes: *size mode* (the engine sets the picture's size inside a scrolling area; used for previews and the QR code) and *apply mode*
+   (`o.apply(z)` lets the tool lay itself out again, used by PDF Fill and PDF Organize; `o.focus` keeps the spot under the fingers in place and
+   `o.onChange(z, final)` lets the tool redraw sharper once zooming settles). Other options: `levels`, `min`, `max`, `home`, `hand`, `sticky`, `idle`.
+   - Image Editor: the preview is redrawn at a higher resolution while zooming (capped by device memory), crop handles, pen, text and retouch
+     all stay under the finger. Move mode pans without drawing, and a pinch never leaves a stray stroke.
+   - PDF Fill: pages, boxes and items scale together; pages repaint sharper when zooming stops.
+   - Doc Scanner: the corner picture and the result each have a bar; a drag away from a corner moves the picture, near a corner it moves the corner.
+   - PDF Organize: page boxes 70% to 180%; tapping a page opens the viewer, which repaints the page sharper as you zoom.
+   - Photo to PDF: tapping a photo opens the full-screen viewer (`DTAzoom.lightbox`: dialog, Esc, close button, focus trap, phone Back closes it).
+   - Result previews (`img.pimg`, `[data-zoom]`) and the QR code are wrapped automatically.
+2. **Page zoom** for every other tool page: `- 100% +` in the row under the title. CSS `zoom` on `main`, steps 85% to 200% (150% on a phone,
+   175% on a small tablet), remembered on the device (`dta_pz`) and applied before first paint by the shared head script. The row itself keeps its size.
+   Tools with their own zoom (`image-editor`, `pdf-fill`, `doc-scanner`, `pdf-organize`) are listed in `NOPZ` in `scripts/build.mjs` and have no page zoom group.
+   The control hides itself where the browser has no CSS `zoom`.
+
+Tests: `node scripts/zoom-test.mjs` (browser, desktop and phone, about 830 checks: bars and labels, size and sharpness at 200%, crop handle, pen stroke, text
+box and scanner corner landing under the pointer, Move mode, Ctrl + wheel, keys, two-finger pinch, the viewers, and page zoom on all 41 tool pages with no
+sideways scroll, remembered level, Hindi labels).
+
+Known limits: tested in Chromium (desktop and emulated touch), not yet on real iPhones or Firefox; page zoom needs Chrome, Edge, Safari or Firefox 126+; pointer
+maths under page zoom is exact in current engines but older WebViews can be off by the zoom factor (the resume section drag is the one place that matters);
+the Image Editor's sharp preview is capped by device memory (2400, 1800 or 1300 px).

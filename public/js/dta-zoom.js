@@ -43,15 +43,28 @@
       return { w: (parseFloat(c.paddingLeft) || 0) + (parseFloat(c.paddingRight) || 0) + (parseFloat(c.borderLeftWidth) || 0) + (parseFloat(c.borderRightWidth) || 0),
         h: (parseFloat(c.paddingTop) || 0) + (parseFloat(c.paddingBottom) || 0) + (parseFloat(c.borderTopWidth) || 0) + (parseFloat(c.borderBottomWidth) || 0) };
     }
+    /* a scrolling area that takes the keyboard gets a name, unless the page already named it */
+    function nameIt(on) {
+      var cur = stage.getAttribute("aria-label");
+      if (on) {
+        if (cur && cur !== stage.__dzn) return;
+        var t = T("Zoomed area. Arrow keys move it, + and - zoom, 0 fits.", "ज़ूम किया हुआ हिस्सा। तीर वाली कुंजियाँ खिसकाती हैं, + और − ज़ूम करते हैं, 0 फिट करता है।");
+        stage.setAttribute("aria-label", t); stage.__dzn = t;
+        if (!stage.getAttribute("role")) { stage.setAttribute("role", "group"); stage.__dzr = 1; }
+      } else if (cur && cur === stage.__dzn) {
+        stage.removeAttribute("aria-label"); stage.__dzn = "";
+        if (stage.__dzr) { stage.removeAttribute("role"); stage.__dzr = 0; }
+      }
+    }
     function plain() {
       target.classList.remove("dz-t"); target.style.width = target.style.height = "";
-      stage.classList.remove("dz-on", "dz-sz"); stage.removeAttribute("tabindex");
+      stage.classList.remove("dz-on", "dz-sz"); stage.removeAttribute("tabindex"); nameIt(false);
     }
     function put() {
       var x = extra();
       target.classList.add("dz-t");
       target.style.width = Math.max(1, fit.w * z - x.w) + "px"; target.style.height = Math.max(1, fit.h * z - x.h) + "px";
-      stage.classList.add("dz-on", "dz-sz"); stage.setAttribute("tabindex", "0");
+      stage.classList.add("dz-on", "dz-sz"); stage.setAttribute("tabindex", "0"); nameIt(true);
     }
     function measure() {
       if (o.apply) return;
@@ -62,7 +75,7 @@
       if (fit && z > 1) put();
     }
     function layout() {
-      if (o.apply) { o.apply(z); if (o.scroll !== false) { stage.classList.toggle("dz-on", z > 1); if (z > 1) stage.setAttribute("tabindex", "0"); else stage.removeAttribute("tabindex"); } return; }
+      if (o.apply) { o.apply(z); if (o.scroll !== false) { stage.classList.toggle("dz-on", z > 1); if (z > 1) { stage.setAttribute("tabindex", "0"); nameIt(true); } else { stage.removeAttribute("tabindex"); nameIt(false); } } return; }
       if (!fit) measure();
       if (!fit) return;
       if (z > 1) put(); else plain();
@@ -111,7 +124,7 @@
       btn.out.setAttribute("aria-label", T("Zoom out", "ज़ूम घटाएं")); btn.out.title = T("Zoom out", "ज़ूम घटाएं");
       btn["in"].setAttribute("aria-label", T("Zoom in", "ज़ूम बढ़ाएं")); btn["in"].title = T("Zoom in", "ज़ूम बढ़ाएं");
       btn.fit.title = o.home ? T("Back to normal size", "सामान्य साइज़ पर वापस") : T("Back to fit", "फिट पर वापस"); btn.fit.setAttribute("aria-label", Math.abs(z - 1) > 1e-3 ? T("Back to " + (o.home ? "normal size" : "fit") + ". Now " + Math.round(z * 100) + " percent", (o.home ? "सामान्य साइज़" : "फिट") + " पर वापस। अभी " + Math.round(z * 100) + " प्रतिशत") : (o.home ? T(o.home[0], o.home[1]) : T("Fit to screen", "स्क्रीन में फिट")));
-      if (btn.hand) { btn.hand.setAttribute("aria-label", T("Move the picture", "तस्वीर खिसकाएं")); btn.hand.title = T("Move: drag to move the picture", "खिसकाएं: खींचकर तस्वीर खिसकाएं"); }
+      if (btn.hand) { btn.hand.setAttribute("aria-label", T("Move the picture", "तस्वीर खिसकाएं")); btn.hand.title = T("Move: drag to move the picture", "खिसकाएं: खींचकर तस्वीर खिसकाएं"); }      if (stage.getAttribute("tabindex") === "0") nameIt(true);
     }
     function ui() {
       if (!bar) return;
