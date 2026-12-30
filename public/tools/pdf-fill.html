@@ -22,6 +22,7 @@
 <noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"PDF Editor: Fill, Sign, Annotate","url":"https://dtahub.satish910887.workers.dev/tools/pdf-fill","description":"PDF Editor opens any PDF and lets you fill its form fields directly, type text anywhere, add ticks, dates, stamps, images and your own drawn signature, highl…","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires JavaScript","inLanguage":["en","hi"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"publisher":{"@type":"Organization","name":"DTAhub","url":"https://dtahub.satish910887.workers.dev/"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://dtahub.satish910887.workers.dev/"},{"@type":"ListItem","position":2,"name":"PDF Tools","item":"https://dtahub.satish910887.workers.dev/category/pdf/"},{"@type":"ListItem","position":3,"name":"PDF Editor: Fill, Sign, Annotate","item":"https://dtahub.satish910887.workers.dev/tools/pdf-fill"}]}</script><!--/DTA:META-->
+<link rel="stylesheet" href="/css/pg/pdf-fill.css">
 </head>
 <body data-page="tool" data-tool="pdf-fill" data-pz="0">
 <!--DTA:NAV--><a class="skip" href="#main"><span data-en="Skip to content" data-hi="मुख्य सामग्री पर जाएं">Skip to content</span></a>
@@ -84,7 +85,7 @@
    <div class="seg" id="edr">
     <select id="sf" aria-label="Font"><option value="h">Sans</option><option value="t">Serif</option><option value="c">Typewriter</option></select>
     <button class="btn" id="sb" type="button" aria-pressed="false" aria-label="Bold"><b>B</b></button><button class="btn" id="si" type="button" aria-pressed="false" aria-label="Italic"><i>I</i></button>
-    <button class="btn" id="am" type="button" aria-label="Smaller">A−</button><button class="btn" id="ap" type="button" aria-label="Bigger">A+</button>
+    <button class="btn" id="am" type="button" aria-label="A− Smaller text" data-label-en="A− Smaller text" data-label-hi="A− छोटा अक्षर">A−</button><button class="btn" id="ap" type="button" aria-label="A+ Bigger text" data-label-en="A+ Bigger text" data-label-hi="A+ बड़ा अक्षर">A+</button>
     <button class="btn" id="dup" type="button" data-en="Duplicate" data-hi="कॉपी">Duplicate</button><button class="btn" id="all" type="button" data-en="On all pages" data-hi="सब पन्नों पर">On all pages</button>
    </div>
    <div class="seg">
@@ -102,7 +103,7 @@
    <div class="seg"><button class="btn gold" id="suse" type="button" data-en="Use signature" data-hi="हस्ताक्षर लगाएं">Use signature</button><button class="btn" id="sclr" type="button" data-en="Clear" data-hi="साफ करें">Clear</button></div>
   </div>
   <div class="seg" id="ssaved" hidden><button class="btn" id="sedit" type="button" data-en="Redraw signature" data-hi="हस्ताक्षर दोबारा बनाएं">Redraw signature</button><button class="btn" id="sforget" type="button" data-en="Forget saved signature" data-hi="सेव हस्ताक्षर हटाएं">Forget saved signature</button></div>
-  <div id="pages" aria-label="PDF pages"></div>
+  <div id="pages" role="group" aria-label="PDF pages" data-label-en="PDF pages" data-label-hi="PDF के पन्ने"></div>
   <details class="xopt"><summary data-en="More options: watermark, page numbers, details" data-hi="और विकल्प: वॉटरमार्क, पेज नंबर, जानकारी">More options: watermark, page numbers, details</summary>
    <label class="chk"><input id="xfl" type="checkbox" checked><span data-en="Flatten form fields (fixes the filled values so they cannot be edited)" data-hi="फॉर्म फील्ड फ्लैट करें (भरे हुए मान बदले नहीं जा सकेंगे)">Flatten form fields (fixes the filled values so they cannot be edited)</span></label>
    <label class="chk" id="xrdw" hidden><input id="xrd" type="checkbox" checked><span data-en="Permanently remove text under Redact boxes (turns those pages into pictures)" data-hi="काले बॉक्स के नीचे का टेक्स्ट हमेशा के लिए हटाएं (वे पन्ने तस्वीर बन जाएंगे)">Permanently remove text under Redact boxes (turns those pages into pictures)</span></label>
@@ -115,40 +116,6 @@
  </div>
  <div class="err" id="err" hidden></div><div class="ok" id="ok" hidden></div>
 </div>
-<style>
-.ftb{position:sticky;top:64px;z-index:20;background:var(--glass);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:14px;padding:8px;margin:10px 0}
-.ftb .seg{margin:0}.ftb .btn{min-height:42px;padding:0 12px}
-.ftb [aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
-.ink{width:34px;height:34px;border-radius:50%!important;padding:0!important;border:2px solid var(--line2)!important}
-.ink[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:2px}
-#pages{display:flex;flex-direction:column;align-items:center;gap:14px;margin:12px 0}
-.fpg{position:relative;background:#fff;box-shadow:0 10px 30px -12px rgba(0,0,0,.6);max-width:100%;touch-action:pan-y}
-.it{position:absolute;cursor:text;line-height:1}
-.it .tx{min-width:24px;min-height:1.2em;white-space:pre;outline:0;line-height:1.2;font-family:Arial,Helvetica,sans-serif;caret-color:currentColor;padding:0}
-.it.sel{outline:1.5px dashed #8b6cf6;outline-offset:3px}
-.it .x,.it .mv{display:none;position:absolute;width:26px;height:26px;border-radius:50%;border:0;background:#8b6cf6;color:#fff;font-size:16px;line-height:26px;text-align:center;padding:0;cursor:pointer}
-.it .x{top:-20px;right:-20px}.it .mv{top:-20px;left:-20px;cursor:grab;touch-action:none;font-style:normal}
-.it.sel .x,.it.sel .mv{display:block}
-.it img{display:block;pointer-events:none}
-.sigp{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;background:var(--card)}
-#spad{width:100%;max-width:420px;height:auto;aspect-ratio:3/1.3;background:#fff;border-radius:10px;touch-action:none;display:block;cursor:crosshair}
-.sub{font-size:1rem;margin:12px 0 4px}
-.icol{width:42px;height:38px;padding:2px;border-radius:10px;border:1px solid var(--line2);background:transparent}
-#stp,#sf{min-height:42px;max-width:150px}
-.xopt{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:12px 0;background:var(--card)}.xopt summary{cursor:pointer;font-weight:600;min-height:32px}
-.fpg.dt{touch-action:none;cursor:crosshair}
-.it.shp{z-index:1}.it.txt{z-index:2}
-.it.hl{background:rgba(255,225,77,.4);mix-blend-mode:multiply}.it.wh{background:#fff}.it.rd{background:#000}.it.bx{box-sizing:border-box}.it.ov{box-sizing:border-box;border-radius:50%}
-.it.stp .tx{border:2px solid currentColor;padding:2px 8px;border-radius:4px;font-weight:700;letter-spacing:.04em}
-.it svg.ln{display:block;overflow:visible}
-.it .rz{display:none;position:absolute;right:-14px;bottom:-14px;width:26px;height:26px;border-radius:6px;background:#8b6cf6;color:#fff;text-align:center;line-height:26px;font-size:14px;touch-action:none;cursor:nwse-resize;font-style:normal}
-.it.sel .rz{display:block}
-.fw{position:absolute;z-index:3;box-sizing:border-box;background:rgba(80,120,255,.12);border:1px solid rgba(60,100,240,.55);border-radius:2px;margin:0;padding:0 3px;font:inherit;color:#111;min-width:0}
-input.fw,textarea.fw,select.fw{font-family:Arial,Helvetica,sans-serif;width:auto}textarea.fw{resize:none;line-height:1.15;padding-top:2px}
-button.fw{cursor:pointer;text-align:center;line-height:1;padding:0;color:#12206b;font-weight:700}
-.fw:focus{outline:2px solid #8b6cf6;background:rgba(255,255,255,.85)}
-@media(max-width:760px){.ftb{position:static}}
-</style>
 <!--DTA:EXTRA--><aside class="privacy-note"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.200 2.800 7.500 7 9.500 4.200-2 7-5.300 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.500 10"/></svg><p data-en="Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone)." data-hi="आपकी फाइलें आपके डिवाइस पर प्रोसेस होती हैं, अपलोड नहीं होतीं। बड़ी फाइलें छोटे हिस्सों में चलती हैं, इसलिए सीमा आपके डिवाइस की मेमोरी पर निर्भर है (कंप्यूटर पर लगभग 400 MB तक की फोटो और 2 GB तक की PDF, पुराने फोन पर कम)।">Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone).</p></aside>
 <section class="seo-about">
  <h2 data-en="About PDF Editor: Fill, Sign, Annotate" data-hi="PDF एडिटर: भरें, साइन करें, मार्क करें के बारे में">About PDF Editor: Fill, Sign, Annotate</h2>

@@ -1,10 +1,10 @@
 var files=[],dragI=-1,adding=false;
-function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function dim(f){return f.w&&f.h?f.w+"×"+f.h+" · ":""}
 function render(){
  $("vh").hidden=!files.length;
  $("list").innerHTML=files.map(function(f,i){
-  return '<li draggable="true" data-i="'+i+'"><img class="th dzl-tap" tabindex="0" role="button" aria-label="'+esc(L("View larger: ","बड़ा देखें: ")+f.name)+'" alt="" src="'+f.url+'" style="transform:rotate('+f.rot+'deg)"><span class="nm">'+(i+1)+'. '+esc(f.name)+'<small>'+dim(f)+sizeOf(f.file.size)+'</small></span><button class="mini" data-i="'+i+'" data-a="r" aria-label="'+L("Rotate","घुमाएं")+'">⟳</button><button class="mini" data-i="'+i+'" data-a="u" aria-label="'+L("Up","ऊपर")+'">↑</button><button class="mini" data-i="'+i+'" data-a="d" aria-label="'+L("Down","नीचे")+'">↓</button><button class="mini" data-i="'+i+'" data-a="x" aria-label="'+L("Remove","हटाएं")+'">✕</button></li>'}).join("");
+  return '<li draggable="true" data-i="'+i+'"><img class="th dzl-tap" tabindex="0" role="button" alt="'+esc(L("View larger: ","बड़ा देखें: ")+f.name)+'" src="'+f.url+'" style="transform:rotate('+f.rot+'deg)"><span class="nm">'+(i+1)+'. '+esc(f.name)+'<small>'+dim(f)+sizeOf(f.file.size)+'</small></span><button class="mini" data-i="'+i+'" data-a="r" aria-label="'+L("Rotate","घुमाएं")+'">⟳</button><button class="mini" data-i="'+i+'" data-a="u" aria-label="'+L("Up","ऊपर")+'">↑</button><button class="mini" data-i="'+i+'" data-a="d" aria-label="'+L("Down","नीचे")+'">↓</button><button class="mini" data-i="'+i+'" data-a="x" aria-label="'+L("Remove","हटाएं")+'">✕</button></li>'}).join("");
 }
 /* tap a photo to see it full screen and zoom in */
 function view(i){

@@ -1,0 +1,16 @@
+/* page styles for /tools/image-editor (kept out of the HTML so the security policy needs no style hash) */
+.ie-stage{display:flex;justify-content:center;margin:12px 0}.ie-wrap{position:relative;display:inline-block;line-height:0;max-width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--line);background:repeating-conic-gradient(rgba(128,128,128,.18) 0 25%,transparent 0 50%) 0 0/16px 16px;touch-action:none}
+.ie-cv{display:block;max-width:100%;max-height:58vh;width:auto;height:auto}.ie-ov{position:absolute;left:0;top:0;width:100%;height:100%}
+.ie-crop{position:absolute;border:2px solid var(--gold);box-shadow:0 0 0 9999px rgba(0,0,0,.52);cursor:move;touch-action:none}
+.ie-crop b{position:absolute;width:26px;height:26px;background:var(--gold);border-radius:50%;border:3px solid #17120a;touch-action:none}
+.ie-crop b[data-h=nw]{left:-3px;top:-3px;cursor:nwse-resize}.ie-crop b[data-h=ne]{right:-3px;top:-3px;cursor:nesw-resize}.ie-crop b[data-h=sw]{left:-3px;bottom:-3px;cursor:nesw-resize}.ie-crop b[data-h=se]{right:-3px;bottom:-3px;cursor:nwse-resize}
+.ie-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;margin-top:6px}.ie-tabs .chip{flex:none}
+.ie-pane{border-top:1px solid var(--line);padding-top:8px}.ie-pane label b{float:right;color:var(--gold);font-weight:600}
+.ie-top .btn,.ie-pane .seg .btn{flex:1 1 auto}.sub{font-size:1rem;margin:16px 0 4px}.seg .btn[aria-pressed=true],.seg .chip[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.tt-h{margin:8px 0}#pTx2 textarea{min-height:64px;margin-top:4px}#pTx2 select{width:100%}.tt-row{display:flex;gap:8px;align-items:center;min-width:0}.tt-row input[type=color]{flex:none;width:52px;min-width:0;padding:2px}.tt-row .btn{flex:1 1 0;min-width:0;padding:6px 8px;font-size:.82rem;line-height:1.15}#pTx2 .two>div{min-width:0}
+#tt-list:empty{display:none}#tt-list .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tt-lab{font-size:.85rem;color:var(--muted);margin-top:10px}#tt-nd{display:flex;gap:8px;margin:6px 0 4px}#tt-nd .btn{flex:1;min-width:44px;font-size:1.15rem}
+.tt-prow{margin-top:12px}#pTx2 details{margin:10px 0}#pTx2 summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px}#pTx2 summary b{color:var(--gold)}
+.tt-gal{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tt-g{border:1px solid var(--line);border-radius:8px;padding:3px;min-width:38px;min-height:38px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:#fbf9f3}
+.tt-g:hover,.tt-g:focus-visible{border-color:var(--gold)}.tt-note{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}.hint:empty{display:none}
+.ie-curve{display:block;width:100%;max-width:300px;aspect-ratio:1;touch-action:none;border:1px solid var(--line);border-radius:12px;background:var(--surface,transparent);margin:8px 0}.ie-top .btn:disabled{opacity:.45}.ie-wrap.ann{cursor:crosshair}.ie-wrap.ann .ie-crop{display:none}

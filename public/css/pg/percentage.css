@@ -1,0 +1,2 @@
+/* page styles for /tools/percentage (kept out of the HTML so the security policy needs no style hash) */
+#hl div{padding:6px 2px;border-bottom:1px solid var(--line);font-size:.9rem}

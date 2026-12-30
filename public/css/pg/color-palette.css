@@ -1,0 +1,4 @@
+/* page styles for /tools/color-palette (kept out of the HTML so the security policy needs no style hash) */
+.ph{margin:14px 0 8px;font-size:1rem;text-align:left}.ph:first-child{margin-top:0}.sws{display:flex;gap:8px;flex-wrap:wrap}.sws button{flex:1 1 72px;min-height:74px;border-radius:14px;border:1px solid var(--line);font:600 .78rem/1.2 inherit;cursor:pointer;display:flex;align-items:flex-end;padding:8px;transition:transform .2s}.sws button:hover{transform:translateY(-3px)}.cinfo{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:.9rem}.cinfo b{font-variant-numeric:tabular-nums}
+.cprev{display:flex;flex-direction:column;gap:4px;padding:18px;border-radius:14px;margin:12px 0;border:1px solid var(--line)}.cprev b{font-size:1.25rem}
+.crow{display:flex;flex-wrap:wrap;gap:8px 14px}.crow span{white-space:nowrap}.crow .pass{color:var(--ok);font-weight:600}.crow .fail{color:var(--err);font-weight:600}

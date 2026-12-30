@@ -23,6 +23,7 @@
 <noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Image Editor","url":"https://dtahub.satish910887.workers.dev/tools/image-editor","description":"Image Editor crops with a draggable box and fixed shapes such as 1:1 or 16:9, rotates, flips and straightens, adjusts exposure, contrast, highlights, shadows…","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires JavaScript","inLanguage":["en","hi"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"publisher":{"@type":"Organization","name":"DTAhub","url":"https://dtahub.satish910887.workers.dev/"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://dtahub.satish910887.workers.dev/"},{"@type":"ListItem","position":2,"name":"Image Tools","item":"https://dtahub.satish910887.workers.dev/category/image/"},{"@type":"ListItem","position":3,"name":"Image Editor","item":"https://dtahub.satish910887.workers.dev/tools/image-editor"}]}</script><!--/DTA:META-->
+<link rel="stylesheet" href="/css/pg/image-editor.css">
 </head>
 <body data-page="tool" data-tool="image-editor" data-pz="0">
 <!--DTA:NAV--><a class="skip" href="#main"><span data-en="Skip to content" data-hi="मुख्य सामग्री पर जाएं">Skip to content</span></a>
@@ -269,23 +270,6 @@
  </div>
  <div class="err" id="err" hidden></div><div class="ok" id="ok" hidden></div>
 </div>
-<style>
-.ie-stage{display:flex;justify-content:center;margin:12px 0}.ie-wrap{position:relative;display:inline-block;line-height:0;max-width:100%;overflow:hidden;border-radius:12px;border:1px solid var(--line);background:repeating-conic-gradient(rgba(128,128,128,.18) 0 25%,transparent 0 50%) 0 0/16px 16px;touch-action:none}
-.ie-cv{display:block;max-width:100%;max-height:58vh;width:auto;height:auto}.ie-ov{position:absolute;left:0;top:0;width:100%;height:100%}
-.ie-crop{position:absolute;border:2px solid var(--gold);box-shadow:0 0 0 9999px rgba(0,0,0,.52);cursor:move;touch-action:none}
-.ie-crop b{position:absolute;width:26px;height:26px;background:var(--gold);border-radius:50%;border:3px solid #17120a;touch-action:none}
-.ie-crop b[data-h=nw]{left:-3px;top:-3px;cursor:nwse-resize}.ie-crop b[data-h=ne]{right:-3px;top:-3px;cursor:nesw-resize}.ie-crop b[data-h=sw]{left:-3px;bottom:-3px;cursor:nesw-resize}.ie-crop b[data-h=se]{right:-3px;bottom:-3px;cursor:nwse-resize}
-.ie-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;margin-top:6px}.ie-tabs .chip{flex:none}
-.ie-pane{border-top:1px solid var(--line);padding-top:8px}.ie-pane label b{float:right;color:var(--gold);font-weight:600}
-.ie-top .btn,.ie-pane .seg .btn{flex:1 1 auto}.sub{font-size:1rem;margin:16px 0 4px}.seg .btn[aria-pressed=true],.seg .chip[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
-.tt-h{margin:8px 0}#pTx2 textarea{min-height:64px;margin-top:4px}#pTx2 select{width:100%}.tt-row{display:flex;gap:8px;align-items:center;min-width:0}.tt-row input[type=color]{flex:none;width:52px;min-width:0;padding:2px}.tt-row .btn{flex:1 1 0;min-width:0;padding:6px 8px;font-size:.82rem;line-height:1.15}#pTx2 .two>div{min-width:0}
-#tt-list:empty{display:none}#tt-list .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tt-lab{font-size:.85rem;color:var(--muted);margin-top:10px}#tt-nd{display:flex;gap:8px;margin:6px 0 4px}#tt-nd .btn{flex:1;min-width:44px;font-size:1.15rem}
-.tt-prow{margin-top:12px}#pTx2 details{margin:10px 0}#pTx2 summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px}#pTx2 summary b{color:var(--gold)}
-.tt-gal{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tt-g{border:1px solid var(--line);border-radius:8px;padding:3px;min-width:38px;min-height:38px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:#fbf9f3}
-.tt-g:hover,.tt-g:focus-visible{border-color:var(--gold)}.tt-note{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}.hint:empty{display:none}
-.ie-curve{display:block;width:100%;max-width:300px;aspect-ratio:1;touch-action:none;border:1px solid var(--line);border-radius:12px;background:var(--surface,transparent);margin:8px 0}.ie-top .btn:disabled{opacity:.45}.ie-wrap.ann{cursor:crosshair}.ie-wrap.ann .ie-crop{display:none}
-</style>
 <!--DTA:EXTRA--><aside class="privacy-note"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.200 2.800 7.500 7 9.500 4.200-2 7-5.300 7-9.500V6z"/><path d="m9 12 2.200 2.200L15.500 10"/></svg><p data-en="Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone)." data-hi="आपकी फाइलें आपके डिवाइस पर प्रोसेस होती हैं, अपलोड नहीं होतीं। बड़ी फाइलें छोटे हिस्सों में चलती हैं, इसलिए सीमा आपके डिवाइस की मेमोरी पर निर्भर है (कंप्यूटर पर लगभग 400 MB तक की फोटो और 2 GB तक की PDF, पुराने फोन पर कम)।">Your files are processed on your device and never uploaded. Big files are handled in small pieces, so the limit is your device's memory (roughly up to 400 MB per photo and 2 GB per PDF on a computer, less on an older phone).</p></aside>
 <section class="seo-about">
  <h2 data-en="About Image Editor" data-hi="इमेज एडिटर के बारे में">About Image Editor</h2>

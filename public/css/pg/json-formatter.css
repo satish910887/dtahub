@@ -1,0 +1,22 @@
+/* page styles for /tools/json-formatter (kept out of the HTML so the security policy needs no style hash) */
+.jf-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.jf-row label{margin:0!important;display:flex!important;align-items:center;gap:8px}
+.jf-row select{width:auto;padding:9px 12px;min-height:40px}
+.jf-row input[type=checkbox]{width:20px;height:20px;padding:0;accent-color:var(--violet)}
+.jf-drop{padding:14px;margin-bottom:12px;font-size:.9rem}
+.jf-ctx{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);overflow-x:auto;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--text);white-space:pre}
+.jf-ctx mark{background:#ff7a8a;color:#2a0a10;border-radius:3px;padding:0 1px}
+.jf-ctx .cr{color:#ff7a8a}
+.jf-tree{--s:#7fe3a4;--n:#f2c969;--b:#c4a5ff;--z:#9aa3c7;max-height:440px;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font:13px/1.65 ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light] .jf-tree{--s:#0a6b37;--n:#7a4f00;--b:#5b2fc4;--z:#505a7c}
+.jf-c{padding-left:18px;border-left:1px dashed var(--line);margin-left:7px}
+.jf-r{display:flex;align-items:baseline;gap:2px;min-width:0}
+.jf-tg,.jf-sp{flex:none;width:24px;height:24px;display:inline-grid;place-items:center;color:var(--muted);background:none;border:0;padding:0;font:inherit}
+.jf-tg{cursor:pointer;border-radius:6px}.jf-tg:hover{color:var(--gold)}
+.jf-p{background:none;border:0;padding:2px 4px;margin:0;font:inherit;color:var(--text);text-align:left;cursor:pointer;border-radius:6px;word-break:break-all}
+.jf-p:hover,.jf-p:focus-visible{background:var(--card2)}
+.jf-k{color:var(--text);font-weight:600}
+.jf-v.t-string{color:var(--s)}.jf-v.t-number{color:var(--n)}.jf-v.t-boolean{color:var(--b)}.jf-v.t-null{color:var(--z)}.jf-v.t-object,.jf-v.t-array{color:var(--muted)}
+.jf-path{margin-top:8px;font:12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);word-break:break-all;min-height:1.4em}
+.jf-fix{margin-top:8px;font-size:.88rem;color:var(--muted)}
+.jf-out[hidden],.jf-tree[hidden]{display:none}

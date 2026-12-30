@@ -1,0 +1,2 @@
+/* page styles for /tools/image-to-pdf (kept out of the HTML so the security policy needs no style hash) */
+.fl .th{width:44px;height:44px;object-fit:cover;border-radius:8px;margin-right:10px;flex:none;background:var(--line)}.fl li{display:flex;align-items:center}.fl .nm{flex:1;min-width:0}.fl li[draggable]{cursor:grab}

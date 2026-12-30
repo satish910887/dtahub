@@ -21,6 +21,7 @@
 <noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"JSON Formatter","url":"https://dtahub.satish910887.workers.dev/tools/json-formatter","description":"JSON Formatter validates, beautifies and minifies JSON with 2, 4 or tab indent and optional key sorting. Free, private, no sign-up.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","browserRequirements":"Requires JavaScript","inLanguage":["en","hi"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"publisher":{"@type":"Organization","name":"DTAhub","url":"https://dtahub.satish910887.workers.dev/"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://dtahub.satish910887.workers.dev/"},{"@type":"ListItem","position":2,"name":"Developer Tools","item":"https://dtahub.satish910887.workers.dev/category/dev/"},{"@type":"ListItem","position":3,"name":"JSON Formatter","item":"https://dtahub.satish910887.workers.dev/tools/json-formatter"}]}</script><!--/DTA:META-->
+<link rel="stylesheet" href="/css/pg/json-formatter.css">
 </head>
 <body data-page="tool" data-tool="json-formatter">
 <!--DTA:NAV--><a class="skip" href="#main"><span data-en="Skip to content" data-hi="मुख्य सामग्री पर जाएं">Skip to content</span></a>
@@ -64,29 +65,6 @@
  <button class="btn" type="button" data-reset><span data-en="Reset" data-hi="रीसेट">Reset</span></button>
 <div class="pzg" role="group" data-label-en="Page zoom" data-label-hi="पेज ज़ूम" aria-label="Page zoom"><span class="pzl" aria-hidden="true"><span data-en="Zoom" data-hi="ज़ूम">Zoom</span></span><button class="btn pzb" type="button" data-pzb="-1" data-label-en="Zoom out" data-label-hi="ज़ूम घटाएं" aria-label="Zoom out">−</button><button class="btn pzv" type="button" data-pzb="0" data-pzv data-label-en="Back to 100 percent" data-label-hi="100 प्रतिशत पर वापस" aria-label="Back to 100 percent">100%</button><button class="btn pzb" type="button" data-pzb="1" data-label-en="Zoom in" data-label-hi="ज़ूम बढ़ाएं" aria-label="Zoom in">+</button></div>
 </div><!--/DTA:ACTIONS-->
-<style>
-.jf-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
-.jf-row label{margin:0!important;display:flex!important;align-items:center;gap:8px}
-.jf-row select{width:auto;padding:9px 12px;min-height:40px}
-.jf-row input[type=checkbox]{width:20px;height:20px;padding:0;accent-color:var(--violet)}
-.jf-drop{padding:14px;margin-bottom:12px;font-size:.9rem}
-.jf-ctx{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);overflow-x:auto;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--text);white-space:pre}
-.jf-ctx mark{background:#ff7a8a;color:#2a0a10;border-radius:3px;padding:0 1px}
-.jf-ctx .cr{color:#ff7a8a}
-.jf-tree{--s:#7fe3a4;--n:#f2c969;--b:#c4a5ff;--z:#9aa3c7;max-height:440px;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font:13px/1.65 ui-monospace,Menlo,Consolas,monospace}
-:root[data-theme=light] .jf-tree{--s:#0a6b37;--n:#7a4f00;--b:#5b2fc4;--z:#505a7c}
-.jf-c{padding-left:18px;border-left:1px dashed var(--line);margin-left:7px}
-.jf-r{display:flex;align-items:baseline;gap:2px;min-width:0}
-.jf-tg,.jf-sp{flex:none;width:24px;height:24px;display:inline-grid;place-items:center;color:var(--muted);background:none;border:0;padding:0;font:inherit}
-.jf-tg{cursor:pointer;border-radius:6px}.jf-tg:hover{color:var(--gold)}
-.jf-p{background:none;border:0;padding:2px 4px;margin:0;font:inherit;color:var(--text);text-align:left;cursor:pointer;border-radius:6px;word-break:break-all}
-.jf-p:hover,.jf-p:focus-visible{background:var(--card2)}
-.jf-k{color:var(--text);font-weight:600}
-.jf-v.t-string{color:var(--s)}.jf-v.t-number{color:var(--n)}.jf-v.t-boolean{color:var(--b)}.jf-v.t-null{color:var(--z)}.jf-v.t-object,.jf-v.t-array{color:var(--muted)}
-.jf-path{margin-top:8px;font:12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);word-break:break-all;min-height:1.4em}
-.jf-fix{margin-top:8px;font-size:.88rem;color:var(--muted)}
-.jf-out[hidden],.jf-tree[hidden]{display:none}
-</style>
 <div class="panel">
  <label class="drop jf-drop" for="jf-file"><input type="file" id="jf-file" accept=".json,.txt,application/json,text/plain"><span data-en="Drop a .json file here or tap to choose" data-hi="यहां .json फाइल डालें या टैप करके चुनें">Drop a .json file here or tap to choose</span></label>
  <label for="in" data-en="JSON input" data-hi="JSON इनपुट">JSON input</label>

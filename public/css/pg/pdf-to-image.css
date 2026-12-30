@@ -1,0 +1,2 @@
+/* page styles for /tools/pdf-to-image (kept out of the HTML so the security policy needs no style hash) */
+.pgl{display:grid;grid-template-columns:72px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.pgl:first-child{border-top:0}.pgl img{width:72px;height:96px;object-fit:contain;background:var(--card2);border-radius:6px}.pgl span{font-size:.85rem;overflow-wrap:anywhere}

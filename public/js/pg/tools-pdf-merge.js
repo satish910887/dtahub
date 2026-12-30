@@ -1,5 +1,5 @@
 var files=[],dragI=-1;
-function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function render(){
  $("list").innerHTML=files.map(function(f,i){
   return '<li draggable="true" data-i="'+i+'"><span class="nm">'+esc(f.file.name)+'<small>'+sizeOf(f.file.size)+' • '+(f.err?L("cannot open","खुल नहीं सकी"):f.n==null?"…":f.n+L(" pages"," पेज"))+'</small></span><input class="rgi" data-i="'+i+'" value="'+esc(f.range)+'" placeholder="'+L("all pages","सभी पेज")+'" aria-label="'+L("Pages to include, e.g. 1-3, 5","शामिल पेज, जैसे 1-3, 5")+'" size="9"><button class="mini" data-i="'+i+'" data-a="u" aria-label="Up">↑</button><button class="mini" data-i="'+i+'" data-a="d" aria-label="Down">↓</button><button class="mini" data-i="'+i+'" data-a="x" aria-label="Remove">✕</button></li>'}).join("");

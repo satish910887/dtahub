@@ -1,0 +1,2 @@
+/* page styles for /tools/hindi-font-converter, /tools/typing-helper (kept out of the HTML so the security policy needs no style hash) */
+.opts{display:grid;gap:6px;margin:6px 0 12px}.opts .chk{font-size:.9rem}

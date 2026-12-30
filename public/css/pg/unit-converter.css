@@ -1,0 +1,2 @@
+/* page styles for /tools/unit-converter (kept out of the HTML so the security policy needs no style hash) */
+.utbl{display:grid;gap:2px}.utbl div{display:flex;justify-content:space-between;gap:12px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:.92rem}.utbl b{word-break:break-all;text-align:right}

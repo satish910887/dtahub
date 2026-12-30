@@ -122,7 +122,7 @@ function preview(){
 function thumbs(){
  var s=$("strip");s.textContent="";
  pages.forEach(function(p,i){
-  var b=document.createElement("button");b.type="button";b.setAttribute("role","listitem");b.setAttribute("aria-label",L("Page ","पन्ना ")+(i+1));b.setAttribute("aria-current",i===cur?"true":"false");
+  var b=document.createElement("button");b.type="button";b.setAttribute("aria-label",L("Page ","पन्ना ")+(i+1));b.setAttribute("aria-current",i===cur?"true":"false");
   var c=document.createElement("canvas");c.width=64;c.height=84;var x=c.getContext("2d"),im=p.prev||p.src;x.fillStyle="#fff";x.fillRect(0,0,64,84);
   var k=Math.min(64/im.width,84/im.height);x.drawImage(im,(64-im.width*k)/2,(84-im.height*k)/2,im.width*k,im.height*k);
   var n=document.createElement("b");n.textContent=i+1;b.appendChild(c);b.appendChild(n);b.onclick=function(){cur=i;show()};s.appendChild(b);

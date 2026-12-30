@@ -1,0 +1,2 @@
+/* page styles for /tools/image-resize (kept out of the HTML so the security policy needs no style hash) */
+.flist{display:grid;gap:6px;margin:10px 0}.flist div{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:.9rem}.flist span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flist b{white-space:nowrap}#bg{height:44px;padding:2px}

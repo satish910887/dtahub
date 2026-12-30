@@ -1,0 +1,15 @@
+/* page styles for /tools/pdf-organize (kept out of the HTML so the security policy needs no style hash) */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;margin:12px 0}
+.pc{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:6px;display:flex;flex-direction:column;gap:6px}
+.pc.drag{opacity:.45}.pc.over{outline:2px solid var(--gold)}
+.pc .tb{height:150px;display:grid;place-items:center;overflow:hidden;border-radius:8px;background:var(--bg2)}
+.pc .tw2{display:grid;place-items:center;transition:transform .15s}
+.pc canvas,.pc .bl{display:block;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.pc .bl{width:100px;height:130px;display:grid;place-items:center;color:#889;font-size:.72rem}
+.pc .nb{position:absolute;left:8px;top:8px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;font-size:.72rem;font-weight:700;padding:1px 6px}
+.pc .bt{display:flex;gap:2px;justify-content:space-between}
+.pc .bt button{flex:1;min-width:0;height:34px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;font-size:.95rem;cursor:pointer;padding:0}
+.pc .bt button:hover{border-color:var(--gold);color:var(--gold)}.pc .bt button:disabled{opacity:.35;cursor:default}
+.fin{margin:10px 0;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.fin summary{cursor:pointer;font-weight:600}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0}
+.row2{margin:10px 0}.chk{display:flex;gap:8px;align-items:center}

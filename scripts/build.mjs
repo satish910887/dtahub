@@ -316,6 +316,17 @@ function externalScript(f, code) {
   return '<script type="module" src="/js/pg/' + name + '.js"></script>';
 }
 const seen = new Map();
+/* No <style> in the body either. Every one needs a hash in the CSP header, and Cloudflare silently ignores a header line over 2000 characters,
+   which would drop the whole policy. So page styles live in /css/pg/ (identical blocks share one file, an existing file is never overwritten). */
+function externalStyle(f, css) {
+  const dir = path.join(PUB, "css", "pg"), body = css.trim() + "\n";
+  const base = path.relative(PUB, f).replace(/\\/g, "/").replace(/\/index\.html$|\.html$/, "").replace(/^tools\//, "").replace(/\//g, "-") || "index";
+  fs.mkdirSync(dir, { recursive: true });
+  const same = fs.readdirSync(dir).find((n) => fs.readFileSync(path.join(dir, n), "utf8").replace(/^\/\*[\s\S]*?\*\/\n/, "") === body);
+  let name = same ? same.slice(0, -4) : base;
+  if (!same) { for (let k = 2; fs.existsSync(path.join(dir, name + ".css")); k++) name = base + "-" + k; fs.writeFileSync(path.join(dir, name + ".css"), body); }
+  return '<link rel="stylesheet" href="/css/pg/' + name + '.css">';
+}
 /* speed: scripts after <body> no longer block the first paint (external ones get defer, inline ones become modules, which also wait for the page) */
 /* Home hero on desktop: a glass "window" with six real tools and a few feature chips. Pre-rendered so it is in the HTML and takes its space from the first paint. */
 function heroShow() {
@@ -360,7 +371,10 @@ for (const f of walk(PUB).filter((x) => x.endsWith(".html"))) {
   if (i < 0) continue;
   const cleanHref = (m, p, s) => `href="${p.endsWith("/index") ? p.slice(0, -5) : p}${s || ""}"`;
   const out = h.slice(0, i).replace(/href="(\/[^"#?]*?)\.html([#?][^"]*)?"/g, cleanHref) + h.slice(i).replace(/href="(\/[^"#?]*?)\.html([#?][^"]*)?"/g, cleanHref).replace(/<script src="([^"]+)"><\/script>/g, '<script defer src="$1"></script>').replace(/<script( type="module")?>([\s\S]*?)<\/script>/g, (m, t, c) => externalScript(f, c));
-  if (out !== h) fs.writeFileSync(f, out);
+  const links = [], j = out.indexOf("<body");
+  let done = out.slice(0, j) + out.slice(j).replace(/(<noscript>\s*)?<style(?:\s[^>]*)?>([\s\S]*?)<\/style>[ \t]*\n?/g, (m, ns, css) => (ns ? m : (links.push(externalStyle(f, css)), "")));
+  if (links.length) done = done.replace("</head>", () => links.join("\n") + "\n</head>");
+  if (done !== h) fs.writeFileSync(f, done);
 }
 }
 function buildSite() {
@@ -420,6 +434,8 @@ function buildSite() {
 /favicon-v2.svg
   Cache-Control: public, max-age=86400
 `);
+  const long = fs.readFileSync(path.join(PUB, "_headers"), "utf8").split("\n").find((l) => l.length > 2000);
+  if (long) throw new Error("_headers: a line is " + long.length + " characters. Cloudflare ignores lines over 2000, so " + long.trim().split(":")[0] + " would be lost.");
 
   /* service worker: version = hash of every public file, so any change refreshes the offline cache */
   const files = walk(PUB).filter((f) => !/sw\.js$|_headers$/.test(f)).sort();

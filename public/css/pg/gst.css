@@ -1,0 +1,2 @@
+/* page styles for /tools/gst (kept out of the HTML so the security policy needs no style hash) */
+.irow{display:grid;grid-template-columns:2fr 1fr 1.3fr 1fr auto;gap:6px;margin:6px 0}.irow input{min-width:0}.irow button{padding:0 10px}@media(max-width:520px){.irow{grid-template-columns:1fr 1fr 1fr auto}.irow .nm{grid-column:1/5}}

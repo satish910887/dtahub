@@ -1,0 +1,2 @@
+/* page styles for /tools/word-counter (kept out of the HTML so the security policy needs no style hash) */
+.meter{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:10px 0}.meter span{display:block;height:100%;width:0;border-radius:99px;transition:width .3s,background .3s}.flist{display:grid;gap:6px}.flist div{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;font-size:.9rem}

@@ -239,7 +239,7 @@ async function i2p(name, vp, touch) {
   await p.setInputFiles("#f", [notePng, tinyPng]); await p.waitForSelector("#list .th", { timeout: 15000 }); await p.waitForTimeout(500);
   ok(!(await p.$eval("#vh", (h) => h.hidden)), name + ": the tip shows once there are photos");
   const th = p.locator("#list .th").first();
-  ok((await th.getAttribute("role")) === "button" && (await th.getAttribute("tabindex")) === "0" && /View larger/.test((await th.getAttribute("aria-label")) || ""), name + ": thumbnails are buttons with a name");
+  ok((await th.getAttribute("role")) === "button" && (await th.getAttribute("tabindex")) === "0" && /View larger/.test((await th.getAttribute("alt")) || ""), name + ": thumbnails are buttons with a name");
   await th.click(); await p.waitForSelector('.dzl[role="dialog"]', { timeout: 8000 });
   await p.waitForSelector(".dzl .dz-st img, .dzl .dz-st canvas", { timeout: 8000 }); await p.waitForTimeout(500);
   ok(await p.$eval(".dzl", (d) => d.getAttribute("aria-modal") === "true"), name + ": the viewer is a modal dialog");

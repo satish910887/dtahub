@@ -1,0 +1,2 @@
+/* page styles for /tools/fd-calculator (kept out of the HTML so the security policy needs no style hash) */
+.seg .btn[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}.fdbar{display:flex;height:14px;border-radius:99px;overflow:hidden;margin-top:14px;background:var(--line)}.fdbar span{display:block;height:100%;transition:width .6s cubic-bezier(.2,.8,.2,1)}#b1{background:var(--violet)}#b2{background:var(--gold)}
