@@ -78,3 +78,16 @@ sideways scroll, remembered level, Hindi labels).
 Known limits: tested in Chromium (desktop and emulated touch), not yet on real iPhones or Firefox; page zoom needs Chrome, Edge, Safari or Firefox 126+; pointer
 maths under page zoom is exact in current engines but older WebViews can be off by the zoom factor (the resume section drag is the one place that matters);
 the Image Editor's sharp preview is capped by device memory (2400, 1800 or 1300 px).
+
+## Security headers and page styles
+
+`scripts/build.mjs` writes `public/_headers`, including the Content-Security-Policy. **Cloudflare silently ignores any `_headers` line longer than
+2000 characters**, which would switch the whole policy off with only a build-log warning. So:
+
+- A `<style>` block written in a page body is moved by the build into `public/css/pg/<page>.css` (identical blocks share one file) and linked from
+  `<head>`. The policy therefore needs no hash per page style. Only the small `<noscript>` style keeps a hash.
+- `build.mjs` stops if any header line is over 2000 characters. `node scripts/security-check.mjs` also fails on a new inline style or a missing
+  stylesheet.
+
+Accessibility notes for new tool code: give a region that needs a name a `role` plus `data-label-en` / `data-label-hi`; an image that acts as a button
+takes its name from `alt` (not `aria-label` with an empty `alt`); escape `"` in anything placed inside an HTML attribute (`DTAcore.str.esc` does).
